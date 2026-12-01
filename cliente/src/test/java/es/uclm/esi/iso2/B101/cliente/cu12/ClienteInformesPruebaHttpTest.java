@@ -1,4 +1,4 @@
-package es.uclm.esi.iso2.B101.cliente.cu11;
+package es.uclm.esi.iso2.B101.cliente.cu12;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
