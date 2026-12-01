@@ -7,6 +7,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.List;
+import java.util.Comparator;
 
 /**
  * Repositorio en memoria de usuarios, con datos iniciales para todos los actores del sistema.
@@ -52,5 +54,25 @@ public class RepositorioUsuariosMemoria implements RepositorioUsuarios {
 
     private String normalizar(String username) {
         return username.trim().toLowerCase(Locale.ROOT);
+    }
+
+    @Override
+    public Optional<Usuario> buscarPorId(String id) {
+        if (id == null) {
+            return Optional.empty();
+        }
+
+        return usuariosPorUsername.values().stream()
+                .filter(usuario -> usuario.getId().equals(id))
+                .findFirst();
+    }
+
+    @Override
+    public List<Usuario> listar() {
+        return usuariosPorUsername.values().stream()
+                .sorted(Comparator.comparing(
+                        Usuario::getUsername,
+                        String.CASE_INSENSITIVE_ORDER))
+                .toList();
     }
 }

@@ -32,7 +32,8 @@ public final class AutorizadorInformesPruebaPorSesion implements AutorizadorInfo
                     pacienteId != null,
                     pacienteId,
                     medicoId != null,
-                    medicoId);
+                    medicoId,
+                    identidad.usuarioId());
         });
     }
 }

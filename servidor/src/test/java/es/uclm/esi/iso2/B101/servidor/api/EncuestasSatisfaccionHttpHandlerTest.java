@@ -6,8 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sun.net.httpserver.HttpServer;
 import es.uclm.esi.iso2.B101.servidor.dominio.EncuestaSatisfaccion;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioAuditoriaAccesoMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioEncuestasSatisfaccionMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioRespuestasEncuestasMemoria;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioEncuestasSatisfaccion;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -28,6 +30,7 @@ class EncuestasSatisfaccionHttpHandlerTest {
     private HttpServer servidor;
     private HttpClient cliente;
     private ServicioEncuestasSatisfaccion servicio;
+    private ServicioAuditoria servicioAuditoria;
 
     @BeforeEach
     void iniciarServidorTemporal() throws IOException {
@@ -38,20 +41,26 @@ class EncuestasSatisfaccionHttpHandlerTest {
                 repositorio,
                 new RepositorioRespuestasEncuestasMemoria(),
                 Clock.fixed(Instant.parse("2026-11-22T09:15:00Z"), ZoneOffset.UTC));
+        servicioAuditoria = new ServicioAuditoria(
+                new RepositorioAuditoriaAccesoMemoria());
         AutorizadorEncuestas autorizador = cabecera -> {
             if ("Bearer token-paciente".equals(cabecera)) {
-                return Optional.of(new AutorizadorEncuestas.IdentidadPaciente(true, "paciente-1"));
+                return Optional.of(new AutorizadorEncuestas.IdentidadPaciente(
+                        true, "paciente-1", "USR-001"));
             }
             if ("Bearer token-otro".equals(cabecera)) {
-                return Optional.of(new AutorizadorEncuestas.IdentidadPaciente(true, "paciente-2"));
+                return Optional.of(new AutorizadorEncuestas.IdentidadPaciente(
+                        true, "paciente-2", "USR-002"));
             }
             if ("Bearer token-sin-rol".equals(cabecera)) {
-                return Optional.of(new AutorizadorEncuestas.IdentidadPaciente(false, "usuario-1"));
+                return Optional.of(new AutorizadorEncuestas.IdentidadPaciente(
+                        false, null, "USR-003"));
             }
             return Optional.empty();
         };
         servidor = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        EncuestasSatisfaccionHttpHandler.registrarEn(servidor, servicio, autorizador);
+        EncuestasSatisfaccionHttpHandler.registrarEn(
+                servidor, servicio, autorizador, servicioAuditoria);
         servidor.start();
         cliente = HttpClient.newHttpClient();
     }
@@ -72,6 +81,11 @@ class EncuestasSatisfaccionHttpHandlerTest {
         assertTrue(respuesta.body().contains("\"id\":\"e1\""));
         assertTrue(respuesta.body().contains("\"titulo\":\"Atención \\\"recibida\\\"\""));
         assertFalse(respuesta.body().contains("\"id\":\"e2\""));
+        var registro = servicioAuditoria.consultarTodos().get(0);
+        assertEquals("CONSULTAR_ENCUESTAS_DISPONIBLES", registro.operacion());
+        assertEquals("USR-001", registro.usuarioId());
+        assertEquals("DISPONIBLES", registro.recursoId());
+        assertTrue(registro.exito());
     }
 
     @Test
@@ -95,6 +109,15 @@ class EncuestasSatisfaccionHttpHandlerTest {
         assertTrue(primera.body().contains("\"fechaRespuesta\":\"2026-11-22T09:15\""));
         assertFalse(primera.body().contains("pacienteId"));
         assertEquals(409, duplicada.statusCode());
+        var registros = servicioAuditoria.consultarTodos();
+        assertEquals(2, registros.size());
+        assertEquals("RESPONDER_ENCUESTA", registros.get(0).operacion());
+        assertEquals("e1", registros.get(0).recursoId());
+        assertEquals("USR-001", registros.get(0).usuarioId());
+        assertTrue(registros.get(0).exito());
+        assertFalse(registros.get(0).toString().contains("Buena atención"));
+        assertFalse(registros.get(1).exito());
+        assertEquals("ESTADO_INCOMPATIBLE", registros.get(1).motivo());
     }
 
     @Test
@@ -122,6 +145,13 @@ class EncuestasSatisfaccionHttpHandlerTest {
         assertTrue(propia.body().contains("\"puntuacion\":5"));
         assertFalse(propia.body().contains("\"puntuacion\":2"));
         assertTrue(otra.body().contains("\"puntuacion\":2"));
+        assertEquals(
+                2,
+                servicioAuditoria.consultarTodos().stream()
+                        .filter(registro ->
+                                "CONSULTAR_MIS_RESPUESTAS_ENCUESTA"
+                                        .equals(registro.operacion()))
+                        .count());
     }
 
     @Test
@@ -133,6 +163,12 @@ class EncuestasSatisfaccionHttpHandlerTest {
         assertEquals(401, sinToken.statusCode());
         assertEquals(401, invalido.statusCode());
         assertEquals(403, sinRol.statusCode());
+        var rechazos = servicioAuditoria.consultarTodos();
+        assertEquals(3, rechazos.size());
+        assertEquals("NO_AUTENTICADO", rechazos.get(0).motivo());
+        assertEquals("NO_AUTENTICADO", rechazos.get(1).motivo());
+        assertEquals("PROHIBIDO", rechazos.get(2).motivo());
+        assertEquals("USR-003", rechazos.get(2).usuarioId());
     }
 
     @Test

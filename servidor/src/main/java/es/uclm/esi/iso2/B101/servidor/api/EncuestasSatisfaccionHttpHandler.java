@@ -5,6 +5,7 @@ import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import es.uclm.esi.iso2.B101.servidor.dominio.RespuestaEncuestaSatisfaccion;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioEncuestasSatisfaccion;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import java.io.IOException;
 import java.net.URLDecoder;
 import java.nio.ByteBuffer;
@@ -23,17 +24,28 @@ public final class EncuestasSatisfaccionHttpHandler implements HttpHandler {
 
     private final ServicioEncuestasSatisfaccion servicio;
     private final AutorizadorEncuestas autorizador;
+    private final ServicioAuditoria servicioAuditoria;
 
     public EncuestasSatisfaccionHttpHandler(
-            ServicioEncuestasSatisfaccion servicio, AutorizadorEncuestas autorizador) {
+            ServicioEncuestasSatisfaccion servicio,
+            AutorizadorEncuestas autorizador,
+            ServicioAuditoria servicioAuditoria) {
         this.servicio = Objects.requireNonNull(servicio, "servicio no puede ser nulo");
         this.autorizador = Objects.requireNonNull(autorizador, "autorizador no puede ser nulo");
+        this.servicioAuditoria = Objects.requireNonNull(
+                servicioAuditoria, "servicioAuditoria no puede ser nulo");
     }
 
     public static void registrarEn(
-            HttpServer servidor, ServicioEncuestasSatisfaccion servicio, AutorizadorEncuestas autorizador) {
+            HttpServer servidor,
+            ServicioEncuestasSatisfaccion servicio,
+            AutorizadorEncuestas autorizador,
+            ServicioAuditoria servicioAuditoria) {
         Objects.requireNonNull(servidor, "servidor no puede ser nulo")
-                .createContext(RUTA, new EncuestasSatisfaccionHttpHandler(servicio, autorizador));
+                .createContext(
+                        RUTA,
+                        new EncuestasSatisfaccionHttpHandler(
+                                servicio, autorizador, servicioAuditoria));
     }
 
     @Override
@@ -69,40 +81,167 @@ public final class EncuestasSatisfaccionHttpHandler implements HttpHandler {
             throw new ErrorHttp(400, "SOLICITUD_INVALIDA", "No se admiten parámetros de consulta");
         }
 
-        String pacienteId = autenticarPaciente(intercambio);
+        AutorizadorEncuestas.IdentidadPaciente paciente =
+                autenticarPaciente(intercambio, ruta);
         switch (ruta.operacion) {
-            case CONSULTAR_DISPONIBLES -> responderJson(
-                    intercambio, 200,
-                    JsonEncuestasSatisfaccion.serializarEncuestas(servicio.consultarEncuestasDisponibles()));
-            case RESPONDER -> responderEncuesta(intercambio, pacienteId, ruta.encuestaId);
-            case MIS_RESPUESTAS -> responderJson(
-                    intercambio, 200,
-                    JsonEncuestasSatisfaccion.serializarRespuestas(servicio.consultarMisRespuestas(pacienteId)));
+            case CONSULTAR_DISPONIBLES -> {
+                String json = JsonEncuestasSatisfaccion.serializarEncuestas(
+                        servicio.consultarEncuestasDisponibles());
+                registrarAuditoria(
+                        paciente,
+                        "CONSULTAR_ENCUESTAS_DISPONIBLES",
+                        "ENCUESTA",
+                        "DISPONIBLES",
+                        true,
+                        "OK");
+                responderJson(intercambio, 200, json);
+            }
+            case RESPONDER -> responderEncuesta(
+                    intercambio, paciente, ruta.encuestaId);
+            case MIS_RESPUESTAS -> {
+                String json = JsonEncuestasSatisfaccion.serializarRespuestas(
+                        servicio.consultarMisRespuestas(paciente.pacienteId()));
+                registrarAuditoria(
+                        paciente,
+                        "CONSULTAR_MIS_RESPUESTAS_ENCUESTA",
+                        "RESPUESTA_ENCUESTA",
+                        "PROPIAS",
+                        true,
+                        "OK");
+                responderJson(intercambio, 200, json);
+            }
         }
     }
 
-    private void responderEncuesta(HttpExchange intercambio, String pacienteId, String encuestaId)
+    private void responderEncuesta(
+            HttpExchange intercambio,
+            AutorizadorEncuestas.IdentidadPaciente paciente,
+            String encuestaId)
             throws IOException {
-        JsonEncuestasSatisfaccion.DatosRespuesta datos = parsearCuerpo(intercambio);
-        RespuestaEncuestaSatisfaccion respuesta = servicio.responderEncuesta(
-                pacienteId, encuestaId, datos.puntuacion(), datos.comentario());
-        responderJson(intercambio, 201, JsonEncuestasSatisfaccion.serializarRespuesta(respuesta));
+        try {
+            JsonEncuestasSatisfaccion.DatosRespuesta datos = parsearCuerpo(intercambio);
+            RespuestaEncuestaSatisfaccion respuesta = servicio.responderEncuesta(
+                    paciente.pacienteId(),
+                    encuestaId,
+                    datos.puntuacion(),
+                    datos.comentario());
+            registrarAuditoria(
+                    paciente,
+                    "RESPONDER_ENCUESTA",
+                    "ENCUESTA",
+                    encuestaId,
+                    true,
+                    "OK");
+            responderJson(
+                    intercambio,
+                    201,
+                    JsonEncuestasSatisfaccion.serializarRespuesta(respuesta));
+        } catch (ErrorHttp error) {
+            registrarAuditoria(
+                    paciente,
+                    "RESPONDER_ENCUESTA",
+                    "ENCUESTA",
+                    encuestaId,
+                    false,
+                    error.codigo);
+            throw error;
+        } catch (IllegalArgumentException error) {
+            registrarAuditoria(
+                    paciente,
+                    "RESPONDER_ENCUESTA",
+                    "ENCUESTA",
+                    encuestaId,
+                    false,
+                    "SOLICITUD_INVALIDA");
+            throw error;
+        } catch (java.util.NoSuchElementException error) {
+            registrarAuditoria(
+                    paciente,
+                    "RESPONDER_ENCUESTA",
+                    "ENCUESTA",
+                    encuestaId,
+                    false,
+                    "NO_ENCONTRADA");
+            throw error;
+        } catch (IllegalStateException error) {
+            registrarAuditoria(
+                    paciente,
+                    "RESPONDER_ENCUESTA",
+                    "ENCUESTA",
+                    encuestaId,
+                    false,
+                    "ESTADO_INCOMPATIBLE");
+            throw error;
+        }
     }
 
-    private String autenticarPaciente(HttpExchange intercambio) {
+    private AutorizadorEncuestas.IdentidadPaciente autenticarPaciente(
+            HttpExchange intercambio, Ruta ruta) {
+        String operacion = operacionAuditoria(ruta.operacion);
+        String tipoRecurso = tipoRecursoAuditoria(ruta.operacion);
+        String recursoId = recursoIdAuditoria(ruta);
         List<String> cabeceras = intercambio.getRequestHeaders().get("Authorization");
         if (cabeceras == null || cabeceras.size() != 1 || !esBearerValido(cabeceras.get(0))) {
+            registrarAuditoria(
+                    null, operacion, tipoRecurso, recursoId,
+                    false, "NO_AUTENTICADO");
             throw new ErrorHttp(401, "NO_AUTENTICADO", "Se requiere una sesión válida");
         }
         Optional<AutorizadorEncuestas.IdentidadPaciente> identidad = autorizador.autenticar(cabeceras.get(0));
         if (identidad.isEmpty()) {
+            registrarAuditoria(
+                    null, operacion, tipoRecurso, recursoId,
+                    false, "NO_AUTENTICADO");
             throw new ErrorHttp(401, "NO_AUTENTICADO", "La sesión no es válida");
         }
         AutorizadorEncuestas.IdentidadPaciente paciente = identidad.orElseThrow();
         if (!paciente.tieneRolPaciente() || paciente.pacienteId() == null || paciente.pacienteId().isBlank()) {
+            registrarAuditoria(
+                    paciente, operacion, tipoRecurso, recursoId,
+                    false, "PROHIBIDO");
             throw new ErrorHttp(403, "PROHIBIDO", "Se requiere el rol PACIENTE");
         }
-        return paciente.pacienteId();
+        return paciente;
+    }
+
+    private void registrarAuditoria(
+            AutorizadorEncuestas.IdentidadPaciente paciente,
+            String operacion,
+            String tipoRecurso,
+            String recursoId,
+            boolean exito,
+            String motivo) {
+        servicioAuditoria.registrar(
+                paciente == null ? "" : paciente.usuarioId(),
+                "",
+                exito,
+                motivo,
+                "API",
+                operacion,
+                tipoRecurso,
+                recursoId);
+    }
+
+    private static String operacionAuditoria(Operacion operacion) {
+        return switch (operacion) {
+            case CONSULTAR_DISPONIBLES -> "CONSULTAR_ENCUESTAS_DISPONIBLES";
+            case RESPONDER -> "RESPONDER_ENCUESTA";
+            case MIS_RESPUESTAS -> "CONSULTAR_MIS_RESPUESTAS_ENCUESTA";
+        };
+    }
+
+    private static String tipoRecursoAuditoria(Operacion operacion) {
+        return operacion == Operacion.MIS_RESPUESTAS
+                ? "RESPUESTA_ENCUESTA"
+                : "ENCUESTA";
+    }
+
+    private static String recursoIdAuditoria(Ruta ruta) {
+        return switch (ruta.operacion) {
+            case CONSULTAR_DISPONIBLES -> "DISPONIBLES";
+            case RESPONDER -> ruta.encuestaId;
+            case MIS_RESPUESTAS -> "PROPIAS";
+        };
     }
 
     private JsonEncuestasSatisfaccion.DatosRespuesta parsearCuerpo(HttpExchange intercambio) throws IOException {

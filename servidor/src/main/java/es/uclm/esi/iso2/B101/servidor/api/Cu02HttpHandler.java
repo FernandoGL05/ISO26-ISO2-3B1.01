@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import es.uclm.esi.iso2.B101.servidor.dominio.SolicitudCita;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioCitas;
 import java.io.IOException;
 import java.io.InputStream;
@@ -25,15 +26,24 @@ public final class Cu02HttpHandler implements HttpHandler {
 
     private final ServicioCitas servicioCitas;
     private final AutorizadorCitas autorizador;
+    private final ServicioAuditoria servicioAuditoria;
 
-    public Cu02HttpHandler(ServicioCitas servicioCitas, AutorizadorCitas autorizador) {
+    public Cu02HttpHandler(
+            ServicioCitas servicioCitas,
+            AutorizadorCitas autorizador,
+            ServicioAuditoria servicioAuditoria) {
         this.servicioCitas = Objects.requireNonNull(servicioCitas, "servicioCitas no puede ser nulo");
         this.autorizador = Objects.requireNonNull(autorizador, "autorizador no puede ser nulo");
+        this.servicioAuditoria = Objects.requireNonNull(servicioAuditoria, "servicioAuditoria no puede ser nulo");
     }
 
-    public static void registrarEn(HttpServer servidor, ServicioCitas servicioCitas, AutorizadorCitas autorizador) {
+    public static void registrarEn(
+            HttpServer servidor,
+            ServicioCitas servicioCitas,
+            AutorizadorCitas autorizador,
+            ServicioAuditoria servicioAuditoria) {
         HttpServer servidorValidado = Objects.requireNonNull(servidor, "servidor no puede ser nulo");
-        Cu02HttpHandler handler = new Cu02HttpHandler(servicioCitas, autorizador);
+        Cu02HttpHandler handler = new Cu02HttpHandler(servicioCitas, autorizador, servicioAuditoria);
         servidorValidado.createContext("/api/citas", handler);
         servidorValidado.createContext("/api/solicitudes-cita", handler);
     }
@@ -68,30 +78,118 @@ public final class Cu02HttpHandler implements HttpHandler {
             throw new ErrorHttp(405, "METODO_NO_PERMITIDO", "Método HTTP no permitido");
         }
 
-        String pacienteId = autenticarPaciente(intercambio).pacienteId();
+        AutorizadorCitas.IdentidadAutorizada identidad = autenticarPaciente(intercambio, ruta);
+        String pacienteId = identidad.pacienteId();
         switch (ruta.operacion) {
-            case CONSULTAR_CITAS ->
-                    responderJson(intercambio, 200, JsonApiCitas.citas(servicioCitas.consultarCitas(pacienteId)));
+            case CONSULTAR_CITAS -> {
+                var citas = servicioCitas.consultarCitas(pacienteId);
+                registrarAuditoria(
+                        identidad, "CONSULTAR_CITAS", "PACIENTE", pacienteId, true, "OK");
+                responderJson(intercambio, 200, JsonApiCitas.citas(citas));
+            }
             case CONFIRMAR_CITA -> {
-                servicioCitas.confirmarCita(pacienteId, ruta.citaId);
+                try {
+                    servicioCitas.confirmarCita(pacienteId, ruta.citaId);
+                } catch (NoSuchElementException error) {
+                    registrarAuditoria(
+                            identidad,
+                            "CONFIRMAR_CITA",
+                            "CITA",
+                            ruta.citaId,
+                            false,
+                            "NO_ENCONTRADA_O_NO_AUTORIZADA");
+                    throw error;
+                } catch (IllegalStateException error) {
+                    registrarAuditoria(
+                            identidad,
+                            "CONFIRMAR_CITA",
+                            "CITA",
+                            ruta.citaId,
+                            false,
+                            "ESTADO_INCOMPATIBLE");
+                    throw error;
+                }
+                registrarAuditoria(
+                        identidad, "CONFIRMAR_CITA", "CITA", ruta.citaId, true, "OK");
                 responderJson(intercambio, 200, JsonApiCitas.exito("Cita confirmada"));
             }
             case SOLICITAR_CAMBIO -> {
                 LocalDateTime nuevaFechaHora = JsonApiCitas.parsearNuevaFechaHora(leerCuerpo(intercambio));
-                SolicitudCita solicitud = servicioCitas.solicitarCambioFecha(
-                        pacienteId, ruta.citaId, nuevaFechaHora);
+                SolicitudCita solicitud;
+                try {
+                    solicitud = servicioCitas.solicitarCambioFecha(
+                            pacienteId, ruta.citaId, nuevaFechaHora);
+                } catch (NoSuchElementException error) {
+                    registrarAuditoria(
+                            identidad,
+                            "SOLICITAR_CAMBIO_FECHA_CITA",
+                            "CITA",
+                            ruta.citaId,
+                            false,
+                            "NO_ENCONTRADA_O_NO_AUTORIZADA");
+                    throw error;
+                } catch (IllegalStateException error) {
+                    registrarAuditoria(
+                            identidad,
+                            "SOLICITAR_CAMBIO_FECHA_CITA",
+                            "CITA",
+                            ruta.citaId,
+                            false,
+                            "ESTADO_INCOMPATIBLE");
+                    throw error;
+                }
+                registrarAuditoria(
+                        identidad,
+                        "SOLICITAR_CAMBIO_FECHA_CITA",
+                        "CITA",
+                        ruta.citaId,
+                        true,
+                        "OK");
                 responderJson(intercambio, 201, JsonApiCitas.solicitud(solicitud));
             }
             case SOLICITAR_CANCELACION -> {
-                SolicitudCita solicitud = servicioCitas.solicitarCancelacion(pacienteId, ruta.citaId);
+                SolicitudCita solicitud;
+                try {
+                    solicitud = servicioCitas.solicitarCancelacion(pacienteId, ruta.citaId);
+                } catch (NoSuchElementException error) {
+                    registrarAuditoria(
+                            identidad,
+                            "SOLICITAR_CANCELACION_CITA",
+                            "CITA",
+                            ruta.citaId,
+                            false,
+                            "NO_ENCONTRADA_O_NO_AUTORIZADA");
+                    throw error;
+                } catch (IllegalStateException error) {
+                    registrarAuditoria(
+                            identidad,
+                            "SOLICITAR_CANCELACION_CITA",
+                            "CITA",
+                            ruta.citaId,
+                            false,
+                            "ESTADO_INCOMPATIBLE");
+                    throw error;
+                }
+                registrarAuditoria(
+                        identidad,
+                        "SOLICITAR_CANCELACION_CITA",
+                        "CITA",
+                        ruta.citaId,
+                        true,
+                        "OK");
                 responderJson(intercambio, 201, JsonApiCitas.solicitud(solicitud));
             }
-            case CONSULTAR_SOLICITUDES -> responderJson(
-                    intercambio, 200, JsonApiCitas.solicitudes(servicioCitas.consultarSolicitudes(pacienteId)));
+            case CONSULTAR_SOLICITUDES -> {
+                var solicitudes = servicioCitas.consultarSolicitudes(pacienteId);
+                registrarAuditoria(
+                        identidad, "CONSULTAR_SOLICITUDES_CITA", "PACIENTE", pacienteId, true, "OK");
+                responderJson(intercambio, 200, JsonApiCitas.solicitudes(solicitudes));
+            }
         }
     }
 
-    private AutorizadorCitas.IdentidadAutorizada autenticarPaciente(HttpExchange intercambio) {
+    private AutorizadorCitas.IdentidadAutorizada autenticarPaciente(
+            HttpExchange intercambio, Ruta ruta) {
         List<String> cabeceras = intercambio.getRequestHeaders().get("Authorization");
         if (cabeceras == null || cabeceras.size() != 1) {
             throw new ErrorHttp(401, "NO_AUTENTICADO", "Se requiere una sesión válida");
@@ -108,9 +206,49 @@ public final class Cu02HttpHandler implements HttpHandler {
 
         AutorizadorCitas.IdentidadAutorizada usuario = identidad.orElseThrow();
         if (!usuario.tieneRolPaciente() || usuario.pacienteId() == null || usuario.pacienteId().isBlank()) {
+            String operacion = operacionAuditoria(ruta.operacion);
+            registrarAuditoria(
+                    usuario,
+                    operacion,
+                    ruta.citaId == null ? "ENDPOINT" : "CITA",
+                    ruta.citaId == null
+                            ? ruta.operacion == Operacion.CONSULTAR_SOLICITUDES
+                                    ? "/api/solicitudes-cita"
+                                    : "/api/citas"
+                            : ruta.citaId,
+                    false,
+                    "ACCESO_NO_AUTORIZADO");
             throw new ErrorHttp(403, "PROHIBIDO", "Se requiere el rol PACIENTE");
         }
         return usuario;
+    }
+
+    private String operacionAuditoria(Operacion operacion) {
+        return switch (operacion) {
+            case CONSULTAR_CITAS -> "CONSULTAR_CITAS";
+            case CONFIRMAR_CITA -> "CONFIRMAR_CITA";
+            case SOLICITAR_CAMBIO -> "SOLICITAR_CAMBIO_FECHA_CITA";
+            case SOLICITAR_CANCELACION -> "SOLICITAR_CANCELACION_CITA";
+            case CONSULTAR_SOLICITUDES -> "CONSULTAR_SOLICITUDES_CITA";
+        };
+    }
+
+    private void registrarAuditoria(
+            AutorizadorCitas.IdentidadAutorizada identidad,
+            String operacion,
+            String tipoRecurso,
+            String recursoId,
+            boolean exito,
+            String motivo) {
+        servicioAuditoria.registrar(
+                identidad.usuarioId(),
+                "",
+                exito,
+                motivo,
+                "API",
+                operacion,
+                tipoRecurso,
+                recursoId);
     }
 
     private boolean esCabeceraBearerValida(String cabecera) {

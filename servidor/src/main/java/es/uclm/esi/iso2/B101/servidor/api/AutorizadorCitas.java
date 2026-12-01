@@ -12,6 +12,9 @@ public interface AutorizadorCitas {
     /**
      * pacienteId debe ser el vínculo de dominio obtenido de la identidad autenticada, no del token.
      */
-    record IdentidadAutorizada(boolean tieneRolPaciente, String pacienteId) {
+    record IdentidadAutorizada(boolean tieneRolPaciente, String pacienteId, String usuarioId) {
+        public IdentidadAutorizada(boolean tieneRolPaciente, String pacienteId) {
+            this(tieneRolPaciente, pacienteId, "");
+        }
     }
 }

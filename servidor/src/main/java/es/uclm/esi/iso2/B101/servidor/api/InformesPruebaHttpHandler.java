@@ -6,6 +6,7 @@ import com.sun.net.httpserver.HttpServer;
 import es.uclm.esi.iso2.B101.servidor.dominio.InformePrueba;
 import es.uclm.esi.iso2.B101.servidor.servicio.InformePruebaNoPermitidoException;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioInformesPrueba;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import java.io.IOException;
 import java.net.URLDecoder;
 import java.nio.ByteBuffer;
@@ -23,19 +24,27 @@ public final class InformesPruebaHttpHandler implements HttpHandler {
 
     private final ServicioInformesPrueba servicio;
     private final AutorizadorInformesPrueba autorizador;
+    private final ServicioAuditoria servicioAuditoria;
 
     public InformesPruebaHttpHandler(
-            ServicioInformesPrueba servicio, AutorizadorInformesPrueba autorizador) {
+                    ServicioInformesPrueba servicio, AutorizadorInformesPrueba autorizador,
+                    ServicioAuditoria servicioAuditoria) {
         this.servicio = Objects.requireNonNull(servicio, "servicio no puede ser nulo");
         this.autorizador = Objects.requireNonNull(autorizador, "autorizador no puede ser nulo");
+        this.servicioAuditoria = Objects.requireNonNull(
+                servicioAuditoria, "servicioAuditoria no puede ser nulo");
     }
 
     public static void registrarEn(
             HttpServer servidor,
             ServicioInformesPrueba servicio,
-            AutorizadorInformesPrueba autorizador) {
+            AutorizadorInformesPrueba autorizador,
+            ServicioAuditoria servicioAuditoria) {
         Objects.requireNonNull(servidor, "servidor no puede ser nulo")
-                .createContext(RUTA, new InformesPruebaHttpHandler(servicio, autorizador));
+                .createContext(
+                        RUTA,
+                        new InformesPruebaHttpHandler(
+                                servicio, autorizador, servicioAuditoria));
     }
 
     @Override
@@ -77,48 +86,111 @@ public final class InformesPruebaHttpHandler implements HttpHandler {
         switch (ruta.operacion) {
             case COLECCION -> {
                 if ("POST".equals(intercambio.getRequestMethod())) {
-                    exigirMedico(identidad);
+                    exigirMedico(identidad, "CREAR_INFORME", RUTA);
                     JsonInformesPrueba.DatosCreacion datos =
                             JsonInformesPrueba.parsearCreacion(leerCuerpo(intercambio));
                     InformePrueba informe = servicio.crear(
-                            identidad.medicoId(), datos.pruebaId(), datos.hallazgos(), datos.conclusion());
+                            identidad.medicoId(),
+                            datos.pruebaId(),
+                            datos.hallazgos(),
+                            datos.conclusion());
+                    registrarAuditoria(identidad, "CREAR_INFORME", informe.getId());
                     responderJson(intercambio, 201, JsonInformesPrueba.serializar(informe));
                 } else {
                     exigirPaciente(identidad);
-                    responderJson(intercambio, 200,
-                            JsonInformesPrueba.serializarLista(servicio.consultarPorPaciente(identidad.pacienteId())));
+                    List<InformePrueba> informes =
+                            servicio.consultarPorPaciente(identidad.pacienteId());
+                    registrarAuditoria(
+                            identidad, "CONSULTAR_INFORMES_PACIENTE", identidad.pacienteId());
+                    responderJson(
+                            intercambio, 200, JsonInformesPrueba.serializarLista(informes));
                 }
             }
             case COLECCION_MEDICO -> {
-                exigirMedico(identidad);
-                responderJson(intercambio, 200,
-                        JsonInformesPrueba.serializarLista(servicio.consultarPorMedico(identidad.medicoId())));
+                exigirMedico(
+                        identidad,
+                        "CONSULTAR_INFORMES_MEDICO",
+                        RUTA + "/medico");
+                List<InformePrueba> informes =
+                        servicio.consultarPorMedico(identidad.medicoId());
+                registrarAuditoria(
+                        identidad, "CONSULTAR_INFORMES_MEDICO", identidad.medicoId());
+                responderJson(
+                        intercambio, 200, JsonInformesPrueba.serializarLista(informes));
             }
             case DETALLE -> {
-                exigirPacienteOMedico(identidad);
-                InformePrueba informe = servicio.consultar(
-                        ruta.informeId,
-                        identidad.tieneRolPaciente() ? identidad.pacienteId() : null,
-                        identidad.tieneRolMedico() ? identidad.medicoId() : null);
+                exigirPacienteOMedico(identidad, "CONSULTAR_INFORME", ruta.informeId);
+                InformePrueba informe;
+                try {
+                    informe = servicio.consultar(
+                            ruta.informeId,
+                            identidad.tieneRolPaciente() ? identidad.pacienteId() : null,
+                            identidad.tieneRolMedico() ? identidad.medicoId() : null);
+                } catch (java.util.NoSuchElementException error) {
+                    registrarAuditoria(
+                            identidad,
+                            "CONSULTAR_INFORME",
+                            ruta.informeId,
+                            false,
+                            "NO_ENCONTRADO_O_NO_AUTORIZADO");
+                    throw error;
+                }
                 responderJson(intercambio, 200, JsonInformesPrueba.serializar(informe));
             }
             case IMAGEN -> {
                 if ("POST".equals(intercambio.getRequestMethod())) {
-                    exigirMedico(identidad);
-                    JsonInformesPrueba.DatosImagen datos = JsonInformesPrueba.parsearImagen(leerCuerpo(intercambio));
-                    servicio.adjuntarImagen(
-                            identidad.medicoId(), ruta.informeId, datos.tipoImagen(), datos.imagenBase64());
-                    responderJson(intercambio, 200, JsonInformesPrueba.serializar(
-                            servicio.consultar(ruta.informeId, null, identidad.medicoId())));
-                } else {
-                    exigirPacienteOMedico(identidad);
-                    InformePrueba informe = servicio.consultar(
-                            ruta.informeId,
-                            identidad.tieneRolPaciente() ? identidad.pacienteId() : null,
-                            identidad.tieneRolMedico() ? identidad.medicoId() : null);
-                    if (!informe.tieneImagen()) {
-                        throw new java.util.NoSuchElementException("Imagen no encontrada");
+                    exigirMedico(
+                            identidad,
+                            "ADJUNTAR_IMAGEN_INFORME",
+                            ruta.informeId);
+                    JsonInformesPrueba.DatosImagen datos =
+                            JsonInformesPrueba.parsearImagen(leerCuerpo(intercambio));
+                    try {
+                        servicio.adjuntarImagen(
+                                identidad.medicoId(),
+                                ruta.informeId,
+                                datos.tipoImagen(),
+                                datos.imagenBase64());
+                    } catch (java.util.NoSuchElementException error) {
+                        registrarAuditoria(
+                                identidad,
+                                "ADJUNTAR_IMAGEN_INFORME",
+                                ruta.informeId,
+                                false,
+                                "NO_ENCONTRADO_O_NO_AUTORIZADO");
+                        throw error;
                     }
+                    InformePrueba informe =
+                            servicio.consultar(ruta.informeId, null, identidad.medicoId());
+                    registrarAuditoria(
+                            identidad, "ADJUNTAR_IMAGEN_INFORME", ruta.informeId);
+                    responderJson(
+                            intercambio, 200, JsonInformesPrueba.serializar(informe));
+                } else {
+                    exigirPacienteOMedico(
+                            identidad, "CONSULTAR_IMAGEN_INFORME", ruta.informeId);
+
+                    InformePrueba informe;
+                    try {
+                        informe = servicio.consultar(
+                                ruta.informeId,
+                                identidad.tieneRolPaciente() ? identidad.pacienteId() : null,
+                                identidad.tieneRolMedico() ? identidad.medicoId() : null);
+                        if (!informe.tieneImagen()) {
+                            throw new java.util.NoSuchElementException("Imagen no encontrada");
+                        }
+                    } catch (java.util.NoSuchElementException error) {
+                        registrarAuditoria(
+                                identidad,
+                                "CONSULTAR_IMAGEN_INFORME",
+                                ruta.informeId,
+                                false,
+                                "NO_ENCONTRADA_O_NO_AUTORIZADA");
+                        throw error;
+                    }
+
+                    registrarAuditoria(
+                            identidad, "CONSULTAR_IMAGEN_INFORME", ruta.informeId);
                     responderImagen(intercambio, informe);
                 }
             }
@@ -147,24 +219,57 @@ public final class InformesPruebaHttpHandler implements HttpHandler {
     }
 
     private void exigirPaciente(AutorizadorInformesPrueba.Identidad identidad) {
-        if (!identidad.tieneRolPaciente() || identidad.pacienteId() == null || identidad.pacienteId().isBlank()) {
+        if (!identidad.tieneRolPaciente()
+                || identidad.pacienteId() == null
+                || identidad.pacienteId().isBlank()) {
+            String motivo = identidad.tieneRolPaciente()
+                    ? "PACIENTE_NO_ASOCIADO"
+                    : "ROL_PACIENTE_REQUERIDO";
+            registrarAuditoria(
+                    identidad,
+                    "CONSULTAR_INFORMES_PACIENTE",
+                    RUTA,
+                    false,
+                    motivo);
             throw new ErrorHttp(403, "PROHIBIDO", "Se requiere el rol PACIENTE");
         }
     }
 
-    private void exigirMedico(AutorizadorInformesPrueba.Identidad identidad) {
-        if (!identidad.tieneRolMedico() || identidad.medicoId() == null || identidad.medicoId().isBlank()) {
+    private void exigirMedico(
+            AutorizadorInformesPrueba.Identidad identidad,
+            String operacion,
+            String recursoId) {
+        if (!identidad.tieneRolMedico()
+                || identidad.medicoId() == null
+                || identidad.medicoId().isBlank()) {
+            String motivo = identidad.tieneRolMedico()
+                    ? "MEDICO_NO_ASOCIADO"
+                    : "ROL_MEDICO_REQUERIDO";
+            registrarAuditoria(
+                    identidad, operacion, recursoId, false, motivo);
             throw new ErrorHttp(403, "PROHIBIDO", "Se requiere el rol MEDICO");
         }
     }
 
-    private void exigirPacienteOMedico(AutorizadorInformesPrueba.Identidad identidad) {
+    private void exigirPacienteOMedico(
+        AutorizadorInformesPrueba.Identidad identidad,
+        String operacion,
+        String recursoId) {
         boolean pacienteValido = identidad.tieneRolPaciente()
-                && identidad.pacienteId() != null && !identidad.pacienteId().isBlank();
+                && identidad.pacienteId() != null
+                && !identidad.pacienteId().isBlank();
         boolean medicoValido = identidad.tieneRolMedico()
-                && identidad.medicoId() != null && !identidad.medicoId().isBlank();
+                && identidad.medicoId() != null
+                && !identidad.medicoId().isBlank();
+
         if (!pacienteValido && !medicoValido) {
-            throw new ErrorHttp(403, "PROHIBIDO", "Se requiere el rol PACIENTE o MEDICO");
+            String motivo = identidad.tieneRolPaciente() || identidad.tieneRolMedico()
+                    ? "IDENTIDAD_CLINICA_NO_ASOCIADA"
+                    : "ROL_PACIENTE_O_MEDICO_REQUERIDO";
+            registrarAuditoria(
+                    identidad, operacion, recursoId, false, motivo);
+            throw new ErrorHttp(
+                    403, "PROHIBIDO", "Se requiere el rol PACIENTE o MEDICO");
         }
     }
 
@@ -274,5 +379,29 @@ public final class InformesPruebaHttpHandler implements HttpHandler {
             this.estado = estado;
             this.codigo = codigo;
         }
+    }
+
+    private void registrarAuditoria(
+            AutorizadorInformesPrueba.Identidad identidad,
+            String operacion,
+            String recursoId) {
+        registrarAuditoria(identidad, operacion, recursoId, true, "OK");
+    }
+
+    private void registrarAuditoria(
+            AutorizadorInformesPrueba.Identidad identidad,
+            String operacion,
+            String recursoId,
+            boolean exito,
+            String motivo) {
+        servicioAuditoria.registrar(
+                identidad.usuarioId(),
+                "",
+                exito,
+                motivo,
+                "API",
+                operacion,
+                "INFORME_PRUEBA",
+                recursoId);
     }
 }

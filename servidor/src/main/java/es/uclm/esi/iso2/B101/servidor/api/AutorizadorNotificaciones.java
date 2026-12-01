@@ -5,6 +5,9 @@ import java.util.Optional;
 public interface AutorizadorNotificaciones {
     Optional<IdentidadPaciente> autenticar(String cabeceraAutorizacion);
 
-    record IdentidadPaciente(boolean tieneRolPaciente, String pacienteId) {
+    record IdentidadPaciente(boolean tieneRolPaciente, String pacienteId, String usuarioId) {
+        public IdentidadPaciente(boolean tieneRolPaciente, String pacienteId) {
+            this(tieneRolPaciente, pacienteId, "");
+        }
     }
 }

@@ -18,9 +18,12 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 
+import es.uclm.esi.iso2.B101.servidor.dominio.EntradaListaEspera;
 import es.uclm.esi.iso2.B101.servidor.dominio.PrioridadPrueba;
 import es.uclm.esi.iso2.B101.servidor.dominio.Rol;
+import es.uclm.esi.iso2.B101.servidor.seguridad.AutenticadorSesion.IdentidadAutenticada;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAsignacionListaEspera;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioListaEspera;
 
 public final class ListaEsperaHttpHandler implements HttpHandler {
@@ -30,24 +33,28 @@ public final class ListaEsperaHttpHandler implements HttpHandler {
     private final ServicioListaEspera gestion;
     private final ServicioAsignacionListaEspera asignacion;
     private final AutorizadorListaEspera autorizador;
+    private final ServicioAuditoria servicioAuditoria;
 
     public ListaEsperaHttpHandler(
             ServicioListaEspera gestion,
             ServicioAsignacionListaEspera asignacion,
-            AutorizadorListaEspera autorizador) {
+            AutorizadorListaEspera autorizador,
+            ServicioAuditoria servicioAuditoria) {
         this.gestion = Objects.requireNonNull(gestion);
         this.asignacion = Objects.requireNonNull(asignacion);
         this.autorizador = Objects.requireNonNull(autorizador);
+        this.servicioAuditoria = Objects.requireNonNull(servicioAuditoria);
     }
 
     public static void registrarEn(
             HttpServer servidor,
             ServicioListaEspera gestion,
             ServicioAsignacionListaEspera asignacion,
-            AutorizadorListaEspera autorizador) {
+            AutorizadorListaEspera autorizador,
+            ServicioAuditoria servicioAuditoria) {
         Objects.requireNonNull(servidor).createContext(
                 RUTA_BASE,
-                new ListaEsperaHttpHandler(gestion, asignacion, autorizador));
+                new ListaEsperaHttpHandler(gestion, asignacion, autorizador, servicioAuditoria));
     }
 
     @Override
@@ -80,12 +87,12 @@ public final class ListaEsperaHttpHandler implements HttpHandler {
     }
 
     private void procesar(HttpExchange intercambio) throws IOException {
-        autenticar(intercambio);
+        IdentidadAutenticada identidad = autenticar(intercambio);
 
         String ruta = intercambio.getRequestURI().getRawPath();
 
         if (RUTA_BASE.equals(ruta)) {
-            procesarColeccion(intercambio);
+            procesarColeccion(intercambio, identidad);
             return;
         }
 
@@ -100,15 +107,14 @@ public final class ListaEsperaHttpHandler implements HttpHandler {
 
         if (partes.length == 1 && "asignaciones".equals(partes[0])) {
             exigirMetodo(intercambio, "POST");
-            asignar(intercambio);
+            asignar(intercambio, identidad);
             return;
         }
 
         if (partes.length == 1 && !partes[0].isEmpty()) {
             exigirMetodo(intercambio, "GET");
 
-            responder(intercambio, 200, JsonListaEspera.entrada(
-                    gestion.consultarEntrada(identificador(partes[0]))));
+            consultarEntrada(intercambio, identidad, identificador(partes[0]));
             return;
         }
 
@@ -117,7 +123,7 @@ public final class ListaEsperaHttpHandler implements HttpHandler {
 
             if ("prioridad".equals(partes[1])) {
                 exigirMetodo(intercambio, "PUT");
-                cambiarPrioridad(intercambio, entradaId);
+                cambiarPrioridad(intercambio, identidad, entradaId);
                 return;
             }
 
@@ -125,8 +131,7 @@ public final class ListaEsperaHttpHandler implements HttpHandler {
                 exigirMetodo(intercambio, "POST");
                 exigirSinCuerpo(intercambio);
 
-                responder(intercambio, 200, JsonListaEspera.entrada(
-                        gestion.cancelar(entradaId)));
+                cancelar(intercambio, identidad, entradaId);
                 return;
             }
         }
@@ -134,7 +139,7 @@ public final class ListaEsperaHttpHandler implements HttpHandler {
         throw noEncontrado();
     }
 
-    private void autenticar(HttpExchange intercambio) {
+    private IdentidadAutenticada autenticar(HttpExchange intercambio) {
         var cabeceras = intercambio.getRequestHeaders()
                 .get("Authorization");
 
@@ -142,22 +147,31 @@ public final class ListaEsperaHttpHandler implements HttpHandler {
             throw noAutenticado();
         }
 
-        var identidad = autorizador.autenticar(cabeceras.get(0))
+        IdentidadAutenticada identidad = autorizador.autenticar(cabeceras.get(0))
                 .orElseThrow(ListaEsperaHttpHandler::noAutenticado);
 
         if (identidad.rol() != Rol.ADMISION) {
+            registrarAuditoria(
+                    identidad,
+                    "ACCESO_LISTA_ESPERA",
+                    "ENDPOINT",
+                    RUTA_BASE,
+                    false,
+                    "ROL_ADMISION_REQUERIDO");
             throw new ErrorHttp(
                     403, "SIN_PERMISO",
                     "Se requiere el rol de admision");
         }
+        return identidad;
     }
 
-    private void procesarColeccion(HttpExchange intercambio)
+    private void procesarColeccion(
+            HttpExchange intercambio, IdentidadAutenticada identidad)
             throws IOException {
         String metodo = intercambio.getRequestMethod();
 
         if ("GET".equals(metodo)) {
-            consultar(intercambio);
+            consultar(intercambio, identidad);
             return;
         }
 
@@ -168,12 +182,32 @@ public final class ListaEsperaHttpHandler implements HttpHandler {
                     intercambio,
                     "pacienteId", "medicoId", "tipoPrueba", "prioridad");
 
-            var entrada = gestion.inscribir(
-                    texto(campos, "pacienteId"),
-                    texto(campos, "medicoId"),
-                    texto(campos, "tipoPrueba"),
-                    PrioridadPrueba.valueOf(texto(campos, "prioridad")));
+            String pacienteId = texto(campos, "pacienteId");
+            EntradaListaEspera entrada;
+            try {
+                entrada = gestion.inscribir(
+                        pacienteId,
+                        texto(campos, "medicoId"),
+                        texto(campos, "tipoPrueba"),
+                        PrioridadPrueba.valueOf(texto(campos, "prioridad")));
+            } catch (IllegalStateException error) {
+                registrarAuditoria(
+                        identidad,
+                        "INSCRIBIR_LISTA_ESPERA",
+                        "PACIENTE",
+                        pacienteId,
+                        false,
+                        "CONFLICTO");
+                throw error;
+            }
 
+            registrarAuditoria(
+                    identidad,
+                    "INSCRIBIR_LISTA_ESPERA",
+                    "LISTA_ESPERA",
+                    entrada.getId(),
+                    true,
+                    "OK");
             responder(intercambio, 201, JsonListaEspera.entrada(entrada));
             return;
         }
@@ -182,18 +216,25 @@ public final class ListaEsperaHttpHandler implements HttpHandler {
         throw metodoNoPermitido();
     }
 
-    private void consultar(HttpExchange intercambio) throws IOException {
+    private void consultar(
+            HttpExchange intercambio, IdentidadAutenticada identidad) throws IOException {
         Map<String, String> consulta = leerConsulta(intercambio);
         String respuesta;
+        String tipoRecurso = "LISTA_ESPERA";
+        String recursoId = "PENDIENTES";
 
         if (consulta.isEmpty()) {
             respuesta = JsonListaEspera.entradas(
                     gestion.consultarPendientes());
         } else if (consulta.keySet().equals(Set.of("pacienteId"))) {
+            tipoRecurso = "PACIENTE";
+            recursoId = consulta.get("pacienteId");
             respuesta = JsonListaEspera.entradas(
-                    gestion.consultarPorPaciente(consulta.get("pacienteId")));
+                    gestion.consultarPorPaciente(recursoId));
         } else if (consulta.keySet().equals(
                 Set.of("medicoId", "tipoPrueba"))) {
+            tipoRecurso = "MEDICO";
+            recursoId = consulta.get("medicoId");
             respuesta = JsonListaEspera.entradas(
                     gestion.consultarPendientes(
                             consulta.get("medicoId"),
@@ -203,33 +244,179 @@ public final class ListaEsperaHttpHandler implements HttpHandler {
                     "Los filtros de consulta no son validos");
         }
 
+        registrarAuditoria(
+                identidad,
+                "CONSULTAR_LISTA_ESPERA",
+                tipoRecurso,
+                recursoId,
+                true,
+                "OK");
         responder(intercambio, 200, respuesta);
     }
 
     private void cambiarPrioridad(
             HttpExchange intercambio,
+            IdentidadAutenticada identidad,
             String entradaId) throws IOException {
         Map<String, Object> campos = leer(intercambio, "prioridad");
 
-        var entrada = gestion.cambiarPrioridad(
-                entradaId,
-                PrioridadPrueba.valueOf(texto(campos, "prioridad")));
+        EntradaListaEspera entrada;
+        try {
+            entrada = gestion.cambiarPrioridad(
+                    entradaId, PrioridadPrueba.valueOf(texto(campos, "prioridad")));
+        } catch (NoSuchElementException error) {
+            registrarAuditoria(
+                    identidad,
+                    "CAMBIAR_PRIORIDAD_LISTA_ESPERA",
+                    "LISTA_ESPERA",
+                    entradaId,
+                    false,
+                    "NO_ENCONTRADA");
+            throw error;
+        } catch (IllegalStateException error) {
+            registrarAuditoria(
+                    identidad,
+                    "CAMBIAR_PRIORIDAD_LISTA_ESPERA",
+                    "LISTA_ESPERA",
+                    entradaId,
+                    false,
+                    "ESTADO_INCOMPATIBLE");
+            throw error;
+        }
 
+        registrarAuditoria(
+                identidad,
+                "CAMBIAR_PRIORIDAD_LISTA_ESPERA",
+                "LISTA_ESPERA",
+                entrada.getId(),
+                true,
+                "OK");
         responder(intercambio, 200, JsonListaEspera.entrada(entrada));
     }
 
-    private void asignar(HttpExchange intercambio) throws IOException {
+    private void consultarEntrada(
+            HttpExchange intercambio,
+            IdentidadAutenticada identidad,
+            String entradaId) throws IOException {
+        EntradaListaEspera entrada;
+        try {
+            entrada = gestion.consultarEntrada(entradaId);
+        } catch (NoSuchElementException error) {
+            registrarAuditoria(
+                    identidad,
+                    "CONSULTAR_ENTRADA_LISTA_ESPERA",
+                    "LISTA_ESPERA",
+                    entradaId,
+                    false,
+                    "NO_ENCONTRADA");
+            throw error;
+        }
+        registrarAuditoria(
+                identidad,
+                "CONSULTAR_ENTRADA_LISTA_ESPERA",
+                "LISTA_ESPERA",
+                entradaId,
+                true,
+                "OK");
+        responder(intercambio, 200, JsonListaEspera.entrada(entrada));
+    }
+
+    private void cancelar(
+            HttpExchange intercambio,
+            IdentidadAutenticada identidad,
+            String entradaId) throws IOException {
+        EntradaListaEspera entrada;
+        try {
+            entrada = gestion.cancelar(entradaId);
+        } catch (NoSuchElementException error) {
+            registrarAuditoria(
+                    identidad,
+                    "CANCELAR_LISTA_ESPERA",
+                    "LISTA_ESPERA",
+                    entradaId,
+                    false,
+                    "NO_ENCONTRADA");
+            throw error;
+        } catch (IllegalStateException error) {
+            registrarAuditoria(
+                    identidad,
+                    "CANCELAR_LISTA_ESPERA",
+                    "LISTA_ESPERA",
+                    entradaId,
+                    false,
+                    "ESTADO_INCOMPATIBLE");
+            throw error;
+        }
+        registrarAuditoria(
+                identidad,
+                "CANCELAR_LISTA_ESPERA",
+                "LISTA_ESPERA",
+                entradaId,
+                true,
+                "OK");
+        responder(intercambio, 200, JsonListaEspera.entrada(entrada));
+    }
+
+    private void asignar(
+            HttpExchange intercambio,
+            IdentidadAutenticada identidad) throws IOException {
         Map<String, Object> campos = leer(
                 intercambio,
                 "medicoId", "tipoPrueba", "fechaHora", "duracionMinutos");
 
-        var resultado = asignacion.asignarSiguiente(
-                texto(campos, "medicoId"),
-                texto(campos, "tipoPrueba"),
-                LocalDateTime.parse(texto(campos, "fechaHora")),
-                ParserJsonListaEspera.entero(campos, "duracionMinutos"));
+        ServicioAsignacionListaEspera.ResultadoAsignacion resultado;
+        try {
+            resultado = asignacion.asignarSiguiente(
+                    texto(campos, "medicoId"),
+                    texto(campos, "tipoPrueba"),
+                    LocalDateTime.parse(texto(campos, "fechaHora")),
+                    ParserJsonListaEspera.entero(campos, "duracionMinutos"));
+        } catch (NoSuchElementException error) {
+            registrarAuditoria(
+                    identidad,
+                    "ASIGNAR_SIGUIENTE_LISTA_ESPERA",
+                    "ENDPOINT",
+                    RUTA_BASE + "/asignaciones",
+                    false,
+                    "SIN_CANDIDATOS");
+            throw error;
+        } catch (IllegalStateException error) {
+            registrarAuditoria(
+                    identidad,
+                    "ASIGNAR_SIGUIENTE_LISTA_ESPERA",
+                    "ENDPOINT",
+                    RUTA_BASE + "/asignaciones",
+                    false,
+                    "ESTADO_INCOMPATIBLE");
+            throw error;
+        }
 
+        registrarAuditoria(
+                identidad,
+                "ASIGNAR_SIGUIENTE_LISTA_ESPERA",
+                "LISTA_ESPERA",
+                resultado.entrada().getId(),
+                true,
+                "OK");
         responder(intercambio, 201, JsonListaEspera.asignacion(resultado));
+    }
+
+    private void registrarAuditoria(
+            IdentidadAutenticada identidad,
+            String operacion,
+            String tipoRecurso,
+            String recursoId,
+            boolean exito,
+            String motivo) {
+        servicioAuditoria.registrar(
+                identidad.usuarioId(),
+                "",
+                exito,
+                motivo,
+                "API",
+                operacion,
+                tipoRecurso,
+                recursoId);
     }
 
     private Map<String, Object> leer(

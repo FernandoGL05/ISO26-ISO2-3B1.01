@@ -3,9 +3,11 @@ package es.uclm.esi.iso2.B101.servidor.api;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
+import es.uclm.esi.iso2.B101.servidor.dominio.NecesidadCitaSeguimiento;
 import es.uclm.esi.iso2.B101.servidor.dominio.PrescripcionSeguimiento;
 import es.uclm.esi.iso2.B101.servidor.dominio.PrioridadSeguimiento;
 import es.uclm.esi.iso2.B101.servidor.servicio.PrescripcionSeguimientoNoPermitidaException;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioPrescripcionesSeguimiento;
 import java.io.IOException;
 import java.net.URLDecoder;
@@ -27,20 +29,26 @@ public final class PrescripcionesSeguimientoHttpHandler implements HttpHandler {
 
     private final ServicioPrescripcionesSeguimiento servicio;
     private final AutorizadorPrescripcionesSeguimiento autorizador;
+    private final ServicioAuditoria servicioAuditoria;
 
     public PrescripcionesSeguimientoHttpHandler(
             ServicioPrescripcionesSeguimiento servicio,
-            AutorizadorPrescripcionesSeguimiento autorizador) {
+            AutorizadorPrescripcionesSeguimiento autorizador,
+            ServicioAuditoria servicioAuditoria) {
         this.servicio = Objects.requireNonNull(servicio, "servicio no puede ser nulo");
         this.autorizador = Objects.requireNonNull(autorizador, "autorizador no puede ser nulo");
+        this.servicioAuditoria = Objects.requireNonNull(servicioAuditoria, "servicioAuditoria no puede ser nulo");
     }
 
     public static void registrarEn(
             HttpServer servidor,
             ServicioPrescripcionesSeguimiento servicio,
-            AutorizadorPrescripcionesSeguimiento autorizador) {
+            AutorizadorPrescripcionesSeguimiento autorizador,
+            ServicioAuditoria servicioAuditoria) {
         Objects.requireNonNull(servidor, "servidor no puede ser nulo")
-                .createContext(RUTA, new PrescripcionesSeguimientoHttpHandler(servicio, autorizador));
+                .createContext(
+                        RUTA,
+                        new PrescripcionesSeguimientoHttpHandler(servicio, autorizador, servicioAuditoria));
     }
 
     @Override
@@ -78,32 +86,81 @@ public final class PrescripcionesSeguimientoHttpHandler implements HttpHandler {
             throw new ErrorHttp(400, "SOLICITUD_INVALIDA", "No se admiten parámetros de consulta");
         }
 
-        String medicoId = autenticarMedico(intercambio);
+        String operacion = operacionAuditoria(ruta, intercambio.getRequestMethod());
+        AutorizadorPrescripcionesSeguimiento.IdentidadMedico identidad =
+                autenticarMedico(intercambio, ruta, operacion);
         switch (ruta.operacion) {
             case COLECCION -> {
                 if ("POST".equals(intercambio.getRequestMethod())) {
-                    crear(intercambio, medicoId);
+                    crear(intercambio, identidad);
                 } else {
+                    List<PrescripcionSeguimiento> prescripciones =
+                            servicio.consultarPrescripciones(identidad.medicoId());
+                    registrarAuditoria(
+                            identidad,
+                            operacion,
+                            "MEDICO",
+                            identidad.medicoId(),
+                            true,
+                            "OK");
                     responderJson(
                             intercambio,
                             200,
                             JsonPrescripcionesSeguimiento.listaPrescripciones(
-                                    servicio.consultarPrescripciones(medicoId)));
+                                    prescripciones));
                 }
             }
             case DETALLE -> {
-                PrescripcionSeguimiento prescripcion = servicio.consultarDetalle(medicoId, ruta.prescripcionId);
+                PrescripcionSeguimiento prescripcion;
+                try {
+                    prescripcion = servicio.consultarDetalle(identidad.medicoId(), ruta.prescripcionId);
+                } catch (NoSuchElementException error) {
+                    registrarAuditoria(
+                            identidad,
+                            operacion,
+                            "PRESCRIPCION_SEGUIMIENTO",
+                            ruta.prescripcionId,
+                            false,
+                            "NO_ENCONTRADA_O_NO_AUTORIZADA");
+                    throw error;
+                }
+                registrarAuditoria(
+                        identidad, operacion, "PRESCRIPCION_SEGUIMIENTO", prescripcion.getId(), true, "OK");
                 responderJson(intercambio, 200, JsonPrescripcionesSeguimiento.prescripcion(prescripcion));
             }
-            case NECESIDADES -> responderJson(
-                    intercambio,
-                    200,
-                    JsonPrescripcionesSeguimiento.listaNecesidades(
-                            servicio.consultarNecesidadesCita(medicoId, ruta.prescripcionId)));
+            case NECESIDADES -> {
+                List<NecesidadCitaSeguimiento> necesidades;
+                try {
+                    necesidades = servicio.consultarNecesidadesCita(
+                            identidad.medicoId(), ruta.prescripcionId);
+                } catch (NoSuchElementException error) {
+                    registrarAuditoria(
+                            identidad,
+                            operacion,
+                            "PRESCRIPCION_SEGUIMIENTO",
+                            ruta.prescripcionId,
+                            false,
+                            "NO_ENCONTRADA_O_NO_AUTORIZADA");
+                    throw error;
+                }
+                registrarAuditoria(
+                        identidad,
+                        operacion,
+                        "PRESCRIPCION_SEGUIMIENTO",
+                        ruta.prescripcionId,
+                        true,
+                        "OK");
+                responderJson(
+                        intercambio,
+                        200,
+                        JsonPrescripcionesSeguimiento.listaNecesidades(necesidades));
+            }
         }
     }
 
-    private void crear(HttpExchange intercambio, String medicoId) throws IOException {
+    private void crear(
+            HttpExchange intercambio,
+            AutorizadorPrescripcionesSeguimiento.IdentidadMedico identidad) throws IOException {
         JsonPrescripcionesSeguimiento.DatosCreacion datos = parsearCuerpo(intercambio);
         PrioridadSeguimiento prioridad;
         LocalDate primeraRevision;
@@ -118,14 +175,33 @@ public final class PrescripcionesSeguimientoHttpHandler implements HttpHandler {
             throw new IllegalArgumentException("fechaPrimeraRevision debe tener formato ISO-8601", error);
         }
 
-        PrescripcionSeguimiento prescripcion = servicio.registrarPrescripcion(
-                medicoId,
-                datos.pacienteId(),
-                datos.tipoPrueba(),
-                datos.motivoClinico(),
-                datos.periodicidadMeses(),
-                primeraRevision,
-                prioridad);
+        PrescripcionSeguimiento prescripcion;
+        try {
+            prescripcion = servicio.registrarPrescripcion(
+                    identidad.medicoId(),
+                    datos.pacienteId(),
+                    datos.tipoPrueba(),
+                    datos.motivoClinico(),
+                    datos.periodicidadMeses(),
+                    primeraRevision,
+                    prioridad);
+        } catch (PrescripcionSeguimientoNoPermitidaException error) {
+            registrarAuditoria(
+                    identidad,
+                    "REGISTRAR_PRESCRIPCION_SEGUIMIENTO",
+                    "PACIENTE",
+                    datos.pacienteId(),
+                    false,
+                    "PACIENTE_NO_AUTORIZADO");
+            throw error;
+        }
+        registrarAuditoria(
+                identidad,
+                "REGISTRAR_PRESCRIPCION_SEGUIMIENTO",
+                "PRESCRIPCION_SEGUIMIENTO",
+                prescripcion.getId(),
+                true,
+                "OK");
         responderJson(intercambio, 201, JsonPrescripcionesSeguimiento.prescripcion(prescripcion));
     }
 
@@ -160,7 +236,8 @@ public final class PrescripcionesSeguimientoHttpHandler implements HttpHandler {
         return "application/json".equalsIgnoreCase(tipo);
     }
 
-    private String autenticarMedico(HttpExchange intercambio) {
+    private AutorizadorPrescripcionesSeguimiento.IdentidadMedico autenticarMedico(
+            HttpExchange intercambio, Ruta ruta, String operacion) {
         List<String> cabeceras = intercambio.getRequestHeaders().get("Authorization");
         if (cabeceras == null || cabeceras.size() != 1 || !esBearerValido(cabeceras.get(0))) {
             throw new ErrorHttp(401, "NO_AUTENTICADO", "Se requiere una sesión válida");
@@ -172,9 +249,44 @@ public final class PrescripcionesSeguimientoHttpHandler implements HttpHandler {
         }
         AutorizadorPrescripcionesSeguimiento.IdentidadMedico medico = identidad.orElseThrow();
         if (!medico.tieneRolMedico() || medico.medicoId() == null || medico.medicoId().isBlank()) {
+            registrarAuditoria(
+                    medico,
+                    operacion,
+                    ruta.prescripcionId == null ? "ENDPOINT" : "PRESCRIPCION_SEGUIMIENTO",
+                    ruta.prescripcionId == null ? RUTA : ruta.prescripcionId,
+                    false,
+                    "ACCESO_NO_AUTORIZADO");
             throw new ErrorHttp(403, "PROHIBIDO", "Se requiere el rol MEDICO");
         }
-        return medico.medicoId();
+        return medico;
+    }
+
+    private String operacionAuditoria(Ruta ruta, String metodo) {
+        return switch (ruta.operacion) {
+            case COLECCION -> "POST".equals(metodo)
+                    ? "REGISTRAR_PRESCRIPCION_SEGUIMIENTO"
+                    : "CONSULTAR_PRESCRIPCIONES_SEGUIMIENTO";
+            case DETALLE -> "CONSULTAR_DETALLE_PRESCRIPCION_SEGUIMIENTO";
+            case NECESIDADES -> "CONSULTAR_NECESIDADES_CITA_SEGUIMIENTO";
+        };
+    }
+
+    private void registrarAuditoria(
+            AutorizadorPrescripcionesSeguimiento.IdentidadMedico identidad,
+            String operacion,
+            String tipoRecurso,
+            String recursoId,
+            boolean exito,
+            String motivo) {
+        servicioAuditoria.registrar(
+                identidad.usuarioId(),
+                "",
+                exito,
+                motivo,
+                "API",
+                operacion,
+                tipoRecurso,
+                recursoId);
     }
 
     private boolean esBearerValido(String cabecera) {

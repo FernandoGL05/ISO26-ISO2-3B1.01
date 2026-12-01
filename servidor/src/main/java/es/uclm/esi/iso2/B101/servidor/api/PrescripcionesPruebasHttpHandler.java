@@ -7,6 +7,7 @@ import es.uclm.esi.iso2.B101.servidor.dominio.PrioridadPrueba;
 import es.uclm.esi.iso2.B101.servidor.dominio.SolicitudPruebaDiagnostica;
 import es.uclm.esi.iso2.B101.servidor.servicio.PrescripcionNoPermitidaException;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioPrescripcionesDiagnosticas;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import java.io.IOException;
 import java.net.URLDecoder;
 import java.nio.ByteBuffer;
@@ -25,20 +26,28 @@ public final class PrescripcionesPruebasHttpHandler implements HttpHandler {
 
     private final ServicioPrescripcionesDiagnosticas servicio;
     private final AutorizadorPrescripcionesDiagnosticas autorizador;
+    private final ServicioAuditoria servicioAuditoria;
 
     public PrescripcionesPruebasHttpHandler(
             ServicioPrescripcionesDiagnosticas servicio,
-            AutorizadorPrescripcionesDiagnosticas autorizador) {
+            AutorizadorPrescripcionesDiagnosticas autorizador,
+            ServicioAuditoria servicioAuditoria) {
         this.servicio = Objects.requireNonNull(servicio, "servicio no puede ser nulo");
         this.autorizador = Objects.requireNonNull(autorizador, "autorizador no puede ser nulo");
+        this.servicioAuditoria = Objects.requireNonNull(
+                servicioAuditoria, "servicioAuditoria no puede ser nulo");
     }
 
     public static void registrarEn(
             HttpServer servidor,
             ServicioPrescripcionesDiagnosticas servicio,
-            AutorizadorPrescripcionesDiagnosticas autorizador) {
+            AutorizadorPrescripcionesDiagnosticas autorizador,
+            ServicioAuditoria servicioAuditoria) {
         Objects.requireNonNull(servidor, "servidor no puede ser nulo")
-                .createContext(RUTA, new PrescripcionesPruebasHttpHandler(servicio, autorizador));
+                .createContext(
+                        RUTA,
+                        new PrescripcionesPruebasHttpHandler(
+                                servicio, autorizador, servicioAuditoria));
     }
 
     @Override
@@ -76,24 +85,52 @@ public final class PrescripcionesPruebasHttpHandler implements HttpHandler {
             throw new ErrorHttp(400, "SOLICITUD_INVALIDA", "No se admiten parámetros de consulta");
         }
 
-        String medicoId = autenticarMedico(intercambio);
+        String operacion = operacionAuditoria(ruta, intercambio.getRequestMethod());
+        String recursoId = ruta.id == null ? RUTA : ruta.id;
+        AutorizadorPrescripcionesDiagnosticas.IdentidadMedico identidad =
+                autenticarMedico(intercambio, operacion, recursoId);
         switch (ruta.operacion) {
             case COLECCION -> {
                 if ("POST".equals(intercambio.getRequestMethod())) {
-                    crear(intercambio, medicoId);
+                    crear(intercambio, identidad);
                 } else {
-                    List<SolicitudPruebaDiagnostica> solicitudes = servicio.consultarSolicitudes(medicoId);
-                    responderJson(intercambio, 200, JsonPrescripcionesPruebas.serializarLista(solicitudes));
+                    List<SolicitudPruebaDiagnostica> solicitudes =
+                            servicio.consultarSolicitudes(identidad.medicoId());
+                    registrarAuditoria(
+                            identidad,
+                            "CONSULTAR_PRESCRIPCIONES_PRUEBA",
+                            identidad.medicoId());
+                    responderJson(
+                            intercambio,
+                            200,
+                            JsonPrescripcionesPruebas.serializarLista(solicitudes));
                 }
             }
             case DETALLE -> {
-                SolicitudPruebaDiagnostica solicitud = servicio.consultarDetalle(medicoId, ruta.id);
-                responderJson(intercambio, 200, JsonPrescripcionesPruebas.serializar(solicitud));
+                SolicitudPruebaDiagnostica solicitud;
+                try {
+                    solicitud = servicio.consultarDetalle(identidad.medicoId(), ruta.id);
+                } catch (NoSuchElementException error) {
+                    registrarAuditoria(
+                            identidad,
+                            "CONSULTAR_PRESCRIPCION_PRUEBA",
+                            ruta.id,
+                            false,
+                            "NO_ENCONTRADO_O_NO_AUTORIZADO");
+                    throw error;
+                }
+                registrarAuditoria(
+                        identidad, "CONSULTAR_PRESCRIPCION_PRUEBA", solicitud.getId());
+                responderJson(
+                        intercambio, 200, JsonPrescripcionesPruebas.serializar(solicitud));
             }
         }
     }
 
-    private void crear(HttpExchange intercambio, String medicoId) throws IOException {
+    private void crear(
+            HttpExchange intercambio,
+            AutorizadorPrescripcionesDiagnosticas.IdentidadMedico identidad)
+            throws IOException {
         JsonPrescripcionesPruebas.DatosCreacion datos = parsearCuerpo(intercambio);
         PrioridadPrueba prioridad;
         try {
@@ -101,13 +138,26 @@ public final class PrescripcionesPruebasHttpHandler implements HttpHandler {
         } catch (IllegalArgumentException error) {
             throw new IllegalArgumentException("prioridad no válida", error);
         }
-        SolicitudPruebaDiagnostica solicitud = servicio.prescribir(
-                medicoId,
-                datos.pacienteId(),
-                datos.tipoPrueba(),
-                datos.indicacionClinica(),
-                datos.justificacion(),
-                prioridad);
+        SolicitudPruebaDiagnostica solicitud;
+        try {
+            solicitud = servicio.prescribir(
+                    identidad.medicoId(),
+                    datos.pacienteId(),
+                    datos.tipoPrueba(),
+                    datos.indicacionClinica(),
+                    datos.justificacion(),
+                    prioridad);
+        } catch (PrescripcionNoPermitidaException error) {
+            registrarAuditoria(
+                    identidad,
+                    "CREAR_PRESCRIPCION_PRUEBA",
+                    datos.pacienteId(),
+                    false,
+                    "PACIENTE_NO_AUTORIZADO");
+            throw error;
+        }
+        registrarAuditoria(
+                identidad, "CREAR_PRESCRIPCION_PRUEBA", solicitud.getId());
         responderJson(intercambio, 201, JsonPrescripcionesPruebas.serializar(solicitud));
     }
 
@@ -143,7 +193,10 @@ public final class PrescripcionesPruebasHttpHandler implements HttpHandler {
         return "application/json".equalsIgnoreCase(tipo);
     }
 
-    private String autenticarMedico(HttpExchange intercambio) {
+    private AutorizadorPrescripcionesDiagnosticas.IdentidadMedico autenticarMedico(
+            HttpExchange intercambio,
+            String operacion,
+            String recursoId) {
         List<String> cabeceras = intercambio.getRequestHeaders().get("Authorization");
         if (cabeceras == null || cabeceras.size() != 1 || !esBearerValido(cabeceras.get(0))) {
             throw new ErrorHttp(401, "NO_AUTENTICADO", "Se requiere una sesión válida");
@@ -155,9 +208,23 @@ public final class PrescripcionesPruebasHttpHandler implements HttpHandler {
         }
         AutorizadorPrescripcionesDiagnosticas.IdentidadMedico medico = identidad.orElseThrow();
         if (!medico.tieneRolMedico() || medico.medicoId() == null || medico.medicoId().isBlank()) {
+            String motivo = medico.tieneRolMedico()
+                    ? "MEDICO_NO_ASOCIADO"
+                    : "ROL_MEDICO_REQUERIDO";
+            registrarAuditoria(
+                    medico, operacion, recursoId, false, motivo);
             throw new ErrorHttp(403, "PROHIBIDO", "Se requiere el rol MEDICO");
         }
-        return medico.medicoId();
+        return medico;
+    }
+
+    private String operacionAuditoria(Ruta ruta, String metodo) {
+        if (ruta.operacion == Operacion.DETALLE) {
+            return "CONSULTAR_PRESCRIPCION_PRUEBA";
+        }
+        return "POST".equals(metodo)
+                ? "CREAR_PRESCRIPCION_PRUEBA"
+                : "CONSULTAR_PRESCRIPCIONES_PRUEBA";
     }
 
     private boolean esBearerValido(String cabecera) {
@@ -193,6 +260,30 @@ public final class PrescripcionesPruebasHttpHandler implements HttpHandler {
     private void responderError(HttpExchange intercambio, int estado, String codigo, String mensaje)
             throws IOException {
         responderJson(intercambio, estado, JsonPrescripcionesPruebas.error(codigo, mensaje));
+    }
+
+    private void registrarAuditoria(
+            AutorizadorPrescripcionesDiagnosticas.IdentidadMedico identidad,
+            String operacion,
+            String recursoId) {
+        registrarAuditoria(identidad, operacion, recursoId, true, "OK");
+    }
+
+    private void registrarAuditoria(
+            AutorizadorPrescripcionesDiagnosticas.IdentidadMedico identidad,
+            String operacion,
+            String recursoId,
+            boolean exito,
+            String motivo) {
+        servicioAuditoria.registrar(
+                identidad.usuarioId(),
+                "",
+                exito,
+                motivo,
+                "API",
+                operacion,
+                "PRESCRIPCION_PRUEBA",
+                recursoId);
     }
 
     private enum Operacion {

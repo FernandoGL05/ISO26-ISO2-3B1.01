@@ -19,12 +19,21 @@ public final class AutorizadorHistorialPruebasPorSesion implements AutorizadorHi
 
     @Override
     public Optional<IdentidadPaciente> autenticar(String cabeceraAutorizacion) {
-        return autenticadorSesion.autenticar(cabeceraAutorizacion).map(identidad -> {
-            if (identidad.rol() != Rol.PACIENTE) {
-                return new IdentidadPaciente(false, null);
-            }
-            String pacienteId = asociaciones.pacienteIdDe(identidad.usuarioId()).orElse(null);
-            return new IdentidadPaciente(pacienteId != null, pacienteId);
-        });
+        return autenticadorSesion.autenticar(cabeceraAutorizacion)
+                .map(identidad -> {
+                    if (identidad.rol() != Rol.PACIENTE) {
+                        return new IdentidadPaciente(
+                                false, null, identidad.usuarioId());
+                    }
+
+                    String pacienteId = asociaciones
+                            .pacienteIdDe(identidad.usuarioId())
+                            .orElse(null);
+
+                    return new IdentidadPaciente(
+                            pacienteId != null,
+                            pacienteId,
+                            identidad.usuarioId());
+                });
     }
 }

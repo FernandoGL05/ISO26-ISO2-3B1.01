@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sun.net.httpserver.HttpServer;
 import es.uclm.esi.iso2.B101.servidor.dominio.SeguimientoPaciente;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioAuditoriaAccesoMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioSeguimientosMemoria;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioSeguimientos;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -25,6 +27,7 @@ class SeguimientosHttpHandlerTest {
     private HttpServer servidor;
     private HttpClient cliente;
     private ServicioSeguimientos servicio;
+    private ServicioAuditoria servicioAuditoria;
 
     @BeforeEach
     void iniciarServidorTemporal() throws IOException {
@@ -42,20 +45,24 @@ class SeguimientosHttpHandlerTest {
                 new SeguimientoPaciente("s2", "paciente-1", "Control", "Sin fecha", null, null, null, null));
         servicio.registrarSeguimiento(
                 new SeguimientoPaciente("ajeno", "paciente-2", "No visible", "Otro", 3, null, null, null));
+        servicioAuditoria = new ServicioAuditoria(new RepositorioAuditoriaAccesoMemoria());
         AutorizadorSeguimientos autorizador = cabecera -> {
             if ("Bearer token-paciente".equals(cabecera)) {
-                return Optional.of(new AutorizadorSeguimientos.IdentidadPaciente(true, "paciente-1"));
+                return Optional.of(
+                        new AutorizadorSeguimientos.IdentidadPaciente(true, "paciente-1", "USR-001"));
             }
             if ("Bearer token-otro".equals(cabecera)) {
-                return Optional.of(new AutorizadorSeguimientos.IdentidadPaciente(true, "paciente-2"));
+                return Optional.of(
+                        new AutorizadorSeguimientos.IdentidadPaciente(true, "paciente-2", "USR-002"));
             }
             if ("Bearer token-sin-rol".equals(cabecera)) {
-                return Optional.of(new AutorizadorSeguimientos.IdentidadPaciente(false, "usuario-1"));
+                return Optional.of(
+                        new AutorizadorSeguimientos.IdentidadPaciente(false, null, "USR-003"));
             }
             return Optional.empty();
         };
         servidor = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        SeguimientosHttpHandler.registrarEn(servidor, servicio, autorizador);
+        SeguimientosHttpHandler.registrarEn(servidor, servicio, autorizador, servicioAuditoria);
         servidor.start();
         cliente = HttpClient.newHttpClient();
     }
@@ -79,6 +86,13 @@ class SeguimientosHttpHandlerTest {
         assertTrue(respuesta.body().contains("\"fechaProximaRevision\":null"));
         assertFalse(respuesta.body().contains("No visible"));
         assertFalse(respuesta.body().contains("pacienteId"));
+        var registro = servicioAuditoria.consultarTodos().get(0);
+        assertEquals("USR-001", registro.usuarioId());
+        assertEquals("CONSULTAR_SEGUIMIENTOS", registro.operacion());
+        assertEquals("PACIENTE", registro.tipoRecurso());
+        assertEquals("paciente-1", registro.recursoId());
+        assertTrue(registro.exito());
+        assertEquals("OK", registro.motivo());
     }
 
     @Test
@@ -91,6 +105,16 @@ class SeguimientosHttpHandlerTest {
         assertTrue(propio.body().contains("\"id\":\"s1\""));
         assertEquals(404, ajeno.statusCode());
         assertEquals(404, ausente.statusCode());
+        var registros = servicioAuditoria.consultarTodos();
+        assertEquals(3, registros.size());
+        assertEquals("CONSULTAR_DETALLE_SEGUIMIENTO", registros.get(0).operacion());
+        assertEquals("s1", registros.get(0).recursoId());
+        assertTrue(registros.get(0).exito());
+        assertEquals("ajeno", registros.get(1).recursoId());
+        assertFalse(registros.get(1).exito());
+        assertEquals("NO_ENCONTRADO_O_NO_AUTORIZADO", registros.get(1).motivo());
+        assertEquals("no-existe", registros.get(2).recursoId());
+        assertFalse(registros.get(2).exito());
     }
 
     @Test
@@ -102,6 +126,11 @@ class SeguimientosHttpHandlerTest {
         assertEquals(401, ausente.statusCode());
         assertEquals(401, invalido.statusCode());
         assertEquals(403, sinRol.statusCode());
+        var registro = servicioAuditoria.consultarTodos().get(0);
+        assertEquals("USR-003", registro.usuarioId());
+        assertEquals("CONSULTAR_SEGUIMIENTOS", registro.operacion());
+        assertFalse(registro.exito());
+        assertEquals("ACCESO_NO_AUTORIZADO", registro.motivo());
     }
 
     @Test

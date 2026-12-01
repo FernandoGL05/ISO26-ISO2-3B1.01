@@ -11,6 +11,7 @@ import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioSesionesMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioUsuariosMemoria;
 import es.uclm.esi.iso2.B101.servidor.seguridad.GeneradorTokens;
 import es.uclm.esi.iso2.B101.servidor.seguridad.GestorContrasenas;
+import es.uclm.esi.iso2.B101.servidor.dominio.RegistroAuditoriaAcceso;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -84,6 +85,9 @@ class ServicioAutenticacionTest {
         assertEquals(Optional.of(ResultadoAutenticacion.ERROR_CREDENCIALES_INVALIDAS), inexistente.getCodigoError());
         assertFalse(claveMal.isExito());
         assertEquals(Optional.of(ResultadoAutenticacion.ERROR_CREDENCIALES_INVALIDAS), claveMal.getCodigoError());
+        assertEquals(
+                repoUsuarios.buscarPorUsername("medico1").orElseThrow().getId(),
+                repoAuditoria.obtenerTodos().get(1).usuarioId());
     }
 
     @Test
@@ -181,5 +185,57 @@ class ServicioAutenticacionTest {
         public Instant instant() {
             return actual;
         }
+    }
+
+    @Test
+    void cerrarSesionRegistraLaOperacionEnAuditoria() {
+        Sesion sesion = servicio.iniciarSesion(
+                "admision1", "admision123").getSesion().orElseThrow();
+
+        assertTrue(servicio.cerrarSesion(sesion.getToken()));
+
+        var registros = repoAuditoria.obtenerTodos();
+        RegistroAuditoriaAcceso registro =
+                registros.get(registros.size() - 1);
+
+        assertEquals("CERRAR_SESION", registro.operacion());
+        assertEquals(sesion.getUsuarioId(), registro.usuarioId());
+        assertEquals(sesion.getUsername(), registro.username());
+        assertEquals("AUTENTICACION", registro.tipoRecurso());
+        assertEquals(sesion.getUsuarioId(), registro.recursoId());
+        assertTrue(registro.exito());
+    }
+
+    @Test
+    void inicioSesionRegistraIdentidadYRecursoSinIncluirToken() {
+        Sesion sesion = servicio.iniciarSesion(
+                "medico1", "medico123").getSesion().orElseThrow();
+
+        RegistroAuditoriaAcceso registro = repoAuditoria.obtenerTodos().get(0);
+
+        assertEquals("INICIAR_SESION", registro.operacion());
+        assertEquals("AUTENTICACION", registro.tipoRecurso());
+        assertEquals(sesion.getUsuarioId(), registro.usuarioId());
+        assertEquals(sesion.getUsername(), registro.username());
+        assertEquals(sesion.getUsuarioId(), registro.recursoId());
+        assertFalse(registro.recursoId().contains(sesion.getToken()));
+        assertTrue(registro.exito());
+    }
+
+    @Test
+    void cierreDeSesionRechazadoSeRegistraSinGuardarElToken() {
+        String token = "token-invalido-no-registrar";
+
+        assertFalse(servicio.cerrarSesion(token));
+
+        RegistroAuditoriaAcceso registro = repoAuditoria.obtenerTodos().get(0);
+
+        assertEquals("CERRAR_SESION", registro.operacion());
+        assertEquals("SESION_INVALIDA", registro.motivo());
+        assertFalse(registro.exito());
+        assertEquals("", registro.usuarioId());
+        assertEquals("", registro.username());
+        assertEquals("", registro.recursoId());
+        assertFalse(registro.toString().contains(token));
     }
 }

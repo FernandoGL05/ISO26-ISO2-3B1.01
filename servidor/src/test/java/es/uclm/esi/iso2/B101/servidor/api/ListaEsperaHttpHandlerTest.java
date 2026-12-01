@@ -16,6 +16,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.AfterEach;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,10 +29,12 @@ import es.uclm.esi.iso2.B101.servidor.dominio.EntradaListaEspera;
 import es.uclm.esi.iso2.B101.servidor.dominio.EstadoEntradaListaEspera;
 import es.uclm.esi.iso2.B101.servidor.dominio.PrioridadPrueba;
 import es.uclm.esi.iso2.B101.servidor.dominio.Rol;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioAuditoriaAccesoMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioCitasMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioListaEsperaMemoria;
 import es.uclm.esi.iso2.B101.servidor.seguridad.AutenticadorSesion.IdentidadAutenticada;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAsignacionListaEspera;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioListaEspera;
 
 class ListaEsperaHttpHandlerTest {
@@ -55,6 +58,7 @@ class ListaEsperaHttpHandlerTest {
     private String urlBase;
     private ServicioListaEspera gestion;
     private RepositorioCitasMemoria citas;
+    private ServicioAuditoria servicioAuditoria;
 
     @BeforeEach
     void preparar() throws Exception {
@@ -64,6 +68,8 @@ class ListaEsperaHttpHandlerTest {
         var lista = new RepositorioListaEsperaMemoria();
         citas = new RepositorioCitasMemoria();
         gestion = new ServicioListaEspera(lista, reloj);
+        servicioAuditoria = new ServicioAuditoria(
+                new RepositorioAuditoriaAccesoMemoria());
 
         var asignacion = new ServicioAsignacionListaEspera(
                 lista, citas, reloj);
@@ -84,7 +90,7 @@ class ListaEsperaHttpHandlerTest {
                 new InetSocketAddress("127.0.0.1", 0), 0);
 
         ListaEsperaHttpHandler.registrarEn(
-                servidor, gestion, asignacion, autorizador);
+                servidor, gestion, asignacion, autorizador, servicioAuditoria);
 
         servidor.start();
 
@@ -122,6 +128,14 @@ class ListaEsperaHttpHandlerTest {
         assertEquals(
                 "no-store",
                 consulta.headers().firstValue("Cache-Control").orElseThrow());
+        var registros = servicioAuditoria.consultarTodos();
+        assertEquals(2, registros.size());
+        assertEquals("admision-1", registros.get(0).usuarioId());
+        assertEquals("INSCRIBIR_LISTA_ESPERA", registros.get(0).operacion());
+        assertEquals("LISTA_ESPERA", registros.get(0).tipoRecurso());
+        assertEquals(entrada.getId(), registros.get(0).recursoId());
+        assertEquals("CONSULTAR_ENTRADA_LISTA_ESPERA", registros.get(1).operacion());
+        assertTrue(registros.stream().allMatch(registro -> registro.exito()));
     }
 
     @Test
@@ -149,6 +163,15 @@ class ListaEsperaHttpHandlerTest {
                 porPaciente.body());
         assertEquals(200, porMedico.statusCode());
         assertEquals(porPaciente.body(), porMedico.body());
+        var registros = servicioAuditoria.consultarTodos();
+        assertEquals(3, registros.size());
+        assertTrue(registros.stream().allMatch(registro ->
+                "CONSULTAR_LISTA_ESPERA".equals(registro.operacion()) && registro.exito()));
+        assertEquals("LISTA_ESPERA", registros.get(0).tipoRecurso());
+        assertEquals("PACIENTE", registros.get(1).tipoRecurso());
+        assertEquals("paciente-1", registros.get(1).recursoId());
+        assertEquals("MEDICO", registros.get(2).tipoRecurso());
+        assertEquals("medico-1", registros.get(2).recursoId());
     }
 
     @Test
@@ -178,6 +201,14 @@ class ListaEsperaHttpHandlerTest {
         assertEquals(
                 409,
                 pedir("POST", ruta + "/cancelacion", null).statusCode());
+        var registros = servicioAuditoria.consultarTodos();
+        assertEquals(3, registros.size());
+        assertEquals("CAMBIAR_PRIORIDAD_LISTA_ESPERA", registros.get(0).operacion());
+        assertTrue(registros.get(0).exito());
+        assertEquals("CANCELAR_LISTA_ESPERA", registros.get(1).operacion());
+        assertTrue(registros.get(1).exito());
+        assertFalse(registros.get(2).exito());
+        assertEquals("ESTADO_INCOMPATIBLE", registros.get(2).motivo());
     }
 
     @Test
@@ -202,6 +233,11 @@ class ListaEsperaHttpHandlerTest {
         assertTrue(respuesta.body().contains(citada.getId()));
         assertTrue(respuesta.body().contains(cita.getId()));
         assertEquals(1, gestion.consultarPendientes().size());
+        var registro = servicioAuditoria.consultarTodos().get(0);
+        assertEquals("ASIGNAR_SIGUIENTE_LISTA_ESPERA", registro.operacion());
+        assertEquals("LISTA_ESPERA", registro.tipoRecurso());
+        assertEquals(citada.getId(), registro.recursoId());
+        assertTrue(registro.exito());
     }
 
     @Test
@@ -209,6 +245,11 @@ class ListaEsperaHttpHandlerTest {
         assertEquals(201, pedir("POST", BASE, ALTA).statusCode());
         assertEquals(409, pedir("POST", BASE, ALTA).statusCode());
         assertEquals(1, gestion.consultarPendientes().size());
+        var registros = servicioAuditoria.consultarTodos();
+        assertEquals(2, registros.size());
+        assertTrue(registros.get(0).exito());
+        assertFalse(registros.get(1).exito());
+        assertEquals("CONFLICTO", registros.get(1).motivo());
     }
 
     @Test
@@ -236,6 +277,11 @@ class ListaEsperaHttpHandlerTest {
 
         assertEquals(403, respuesta.statusCode());
         assertTrue(gestion.consultarPendientes().isEmpty());
+        var registro = servicioAuditoria.consultarTodos().get(0);
+        assertEquals("paciente-1", registro.usuarioId());
+        assertEquals("ACCESO_LISTA_ESPERA", registro.operacion());
+        assertFalse(registro.exito());
+        assertEquals("ROL_ADMISION_REQUERIDO", registro.motivo());
     }
 
     @Test
@@ -251,6 +297,13 @@ class ListaEsperaHttpHandlerTest {
                 404,
                 pedir("POST", BASE + "/asignaciones", ASIGNACION)
                         .statusCode());
+        var registros = servicioAuditoria.consultarTodos();
+        assertEquals(2, registros.size());
+        assertEquals("CONSULTAR_ENTRADA_LISTA_ESPERA", registros.get(0).operacion());
+        assertFalse(registros.get(0).exito());
+        assertEquals("ASIGNAR_SIGUIENTE_LISTA_ESPERA", registros.get(1).operacion());
+        assertFalse(registros.get(1).exito());
+        assertEquals("SIN_CANDIDATOS", registros.get(1).motivo());
     }
 
     @Test

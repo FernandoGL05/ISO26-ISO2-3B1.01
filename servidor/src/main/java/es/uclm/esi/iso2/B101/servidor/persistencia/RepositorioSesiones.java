@@ -13,4 +13,6 @@ public interface RepositorioSesiones {
     Optional<Sesion> buscarPorToken(String token);
 
     boolean invalidar(String token);
+
+    int invalidarPorUsuarioId(String usuarioId);
 }

@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import es.uclm.esi.iso2.B101.servidor.dominio.Notificacion;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioNotificaciones;
 import java.io.IOException;
 import java.net.URLDecoder;
@@ -18,16 +19,26 @@ public final class NotificacionesHttpHandler implements HttpHandler {
 
     private final ServicioNotificaciones servicio;
     private final AutorizadorNotificaciones autorizador;
+    private final ServicioAuditoria servicioAuditoria;
 
-    public NotificacionesHttpHandler(ServicioNotificaciones servicio, AutorizadorNotificaciones autorizador) {
+    public NotificacionesHttpHandler(
+            ServicioNotificaciones servicio,
+            AutorizadorNotificaciones autorizador,
+            ServicioAuditoria servicioAuditoria) {
         this.servicio = Objects.requireNonNull(servicio, "servicio no puede ser nulo");
         this.autorizador = Objects.requireNonNull(autorizador, "autorizador no puede ser nulo");
+        this.servicioAuditoria = Objects.requireNonNull(servicioAuditoria, "servicioAuditoria no puede ser nulo");
     }
 
     public static void registrarEn(
-            HttpServer servidor, ServicioNotificaciones servicio, AutorizadorNotificaciones autorizador) {
+            HttpServer servidor,
+            ServicioNotificaciones servicio,
+            AutorizadorNotificaciones autorizador,
+            ServicioAuditoria servicioAuditoria) {
         Objects.requireNonNull(servidor, "servidor no puede ser nulo")
-                .createContext("/api/notificaciones", new NotificacionesHttpHandler(servicio, autorizador));
+                .createContext(
+                        "/api/notificaciones",
+                        new NotificacionesHttpHandler(servicio, autorizador, servicioAuditoria));
     }
 
     @Override
@@ -60,17 +71,47 @@ public final class NotificacionesHttpHandler implements HttpHandler {
             throw new ErrorHttp(405, "METODO_NO_PERMITIDO", "Método HTTP no permitido");
         }
 
-        String pacienteId = autenticarPaciente(intercambio).pacienteId();
+        AutorizadorNotificaciones.IdentidadPaciente identidad =
+                autenticarPaciente(intercambio, ruta);
+        String pacienteId = identidad.pacienteId();
         if (ruta.operacion == Operacion.CONSULTAR) {
-            responderJson(intercambio, 200, JsonNotificaciones.lista(servicio.consultarNotificaciones(pacienteId)));
+            List<Notificacion> notificaciones = servicio.consultarNotificaciones(pacienteId);
+            registrarAuditoria(
+                    identidad,
+                    "CONSULTAR_NOTIFICACIONES",
+                    "PACIENTE",
+                    pacienteId,
+                    true,
+                    "OK");
+            responderJson(intercambio, 200, JsonNotificaciones.lista(notificaciones));
             return;
         }
 
-        Notificacion notificacion = servicio.marcarComoLeida(pacienteId, ruta.notificacionId);
+        Notificacion notificacion;
+        try {
+            notificacion = servicio.marcarComoLeida(pacienteId, ruta.notificacionId);
+        } catch (NoSuchElementException error) {
+            registrarAuditoria(
+                    identidad,
+                    "MARCAR_NOTIFICACION_LEIDA",
+                    "NOTIFICACION",
+                    ruta.notificacionId,
+                    false,
+                    "NO_ENCONTRADA_O_NO_AUTORIZADA");
+            throw error;
+        }
+        registrarAuditoria(
+                identidad,
+                "MARCAR_NOTIFICACION_LEIDA",
+                "NOTIFICACION",
+                notificacion.getId(),
+                true,
+                "OK");
         responderJson(intercambio, 200, JsonNotificaciones.notificacion(notificacion));
     }
 
-    private AutorizadorNotificaciones.IdentidadPaciente autenticarPaciente(HttpExchange intercambio) {
+    private AutorizadorNotificaciones.IdentidadPaciente autenticarPaciente(
+            HttpExchange intercambio, Ruta ruta) {
         List<String> cabeceras = intercambio.getRequestHeaders().get("Authorization");
         if (cabeceras == null || cabeceras.size() != 1) {
             throw new ErrorHttp(401, "NO_AUTENTICADO", "Se requiere una sesión válida");
@@ -86,9 +127,36 @@ public final class NotificacionesHttpHandler implements HttpHandler {
         }
         AutorizadorNotificaciones.IdentidadPaciente paciente = identidad.orElseThrow();
         if (!paciente.tieneRolPaciente() || paciente.pacienteId() == null || paciente.pacienteId().isBlank()) {
+            registrarAuditoria(
+                    paciente,
+                    ruta.operacion == Operacion.CONSULTAR
+                            ? "CONSULTAR_NOTIFICACIONES"
+                            : "MARCAR_NOTIFICACION_LEIDA",
+                    ruta.notificacionId == null ? "ENDPOINT" : "NOTIFICACION",
+                    ruta.notificacionId == null ? "/api/notificaciones" : ruta.notificacionId,
+                    false,
+                    "ACCESO_NO_AUTORIZADO");
             throw new ErrorHttp(403, "PROHIBIDO", "Se requiere el rol PACIENTE");
         }
         return paciente;
+    }
+
+    private void registrarAuditoria(
+            AutorizadorNotificaciones.IdentidadPaciente identidad,
+            String operacion,
+            String tipoRecurso,
+            String recursoId,
+            boolean exito,
+            String motivo) {
+        servicioAuditoria.registrar(
+                identidad.usuarioId(),
+                "",
+                exito,
+                motivo,
+                "API",
+                operacion,
+                tipoRecurso,
+                recursoId);
     }
 
     private boolean esCabeceraBearerValida(String cabecera) {

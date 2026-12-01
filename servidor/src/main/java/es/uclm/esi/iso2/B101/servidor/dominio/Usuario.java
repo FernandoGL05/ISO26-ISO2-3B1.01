@@ -17,6 +17,7 @@ public class Usuario {
     private boolean activo;
     private int intentosFallidos;
     private Instant bloqueadoHasta;
+    private volatile String rolConfiguradoId;
 
     public Usuario(String id, String username, String nombreCompleto,
                    String passwordHash, String salt, Rol rol, boolean activo) {
@@ -26,6 +27,7 @@ public class Usuario {
         this.passwordHash = Objects.requireNonNull(passwordHash, "El hash de contraseña no puede ser nulo");
         this.salt = Objects.requireNonNull(salt, "El salt no puede ser nulo");
         this.rol = Objects.requireNonNull(rol, "El rol no puede ser nulo");
+        this.rolConfiguradoId = rol.name();
         this.activo = activo;
         this.intentosFallidos = 0;
         this.bloqueadoHasta = null;
@@ -85,5 +87,20 @@ public class Usuario {
     public void reiniciarIntentosFallidos() {
         this.intentosFallidos = 0;
         this.bloqueadoHasta = null;
+    }
+
+    public String getRolConfiguradoId() {
+        return rolConfiguradoId;
+    }
+
+    public void asignarRolConfigurado(String rolId) {
+        String id = Objects.requireNonNull(
+                rolId, "El id del rol no puede ser nulo").trim();
+
+        if (id.isEmpty()) {
+            throw new IllegalArgumentException("El id del rol no puede estar vacío");
+        }
+
+        this.rolConfiguradoId = id;
     }
 }

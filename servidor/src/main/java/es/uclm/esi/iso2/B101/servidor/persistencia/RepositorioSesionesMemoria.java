@@ -37,4 +37,20 @@ public class RepositorioSesionesMemoria implements RepositorioSesiones {
         sesion.invalidar();
         return true;
     }
+
+    @Override
+    public int invalidarPorUsuarioId(String usuarioId) {
+        if (usuarioId == null || usuarioId.isBlank()) {
+            return 0;
+        }
+
+        int invalidadas = 0;
+        for (Sesion sesion : sesiones.values()) {
+            if (usuarioId.equals(sesion.getUsuarioId())
+                    && invalidar(sesion.getToken())) {
+                invalidadas++;
+            }
+        }
+        return invalidadas;
+    }
 }

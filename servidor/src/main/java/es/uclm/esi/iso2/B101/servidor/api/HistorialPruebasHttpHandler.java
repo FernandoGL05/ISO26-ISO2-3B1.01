@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import es.uclm.esi.iso2.B101.servidor.dominio.PruebaRealizada;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioHistorialPruebas;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -17,19 +18,26 @@ public final class HistorialPruebasHttpHandler implements HttpHandler {
 
     private final ServicioHistorialPruebas servicio;
     private final AutorizadorHistorialPruebas autorizador;
+    private final ServicioAuditoria servicioAuditoria;
 
     public HistorialPruebasHttpHandler(
-            ServicioHistorialPruebas servicio, AutorizadorHistorialPruebas autorizador) {
+            ServicioHistorialPruebas servicio,
+            AutorizadorHistorialPruebas autorizador,
+            ServicioAuditoria servicioAuditoria) {
         this.servicio = Objects.requireNonNull(servicio, "servicio no puede ser nulo");
         this.autorizador = Objects.requireNonNull(autorizador, "autorizador no puede ser nulo");
+        this.servicioAuditoria = Objects.requireNonNull(servicioAuditoria, "servicioAuditoria no puede ser nulo");
     }
 
     public static void registrarEn(
             HttpServer servidor,
             ServicioHistorialPruebas servicio,
-            AutorizadorHistorialPruebas autorizador) {
+            AutorizadorHistorialPruebas autorizador,
+            ServicioAuditoria servicioAuditoria) {
         Objects.requireNonNull(servidor, "servidor no puede ser nulo")
-                .createContext(RUTA, new HistorialPruebasHttpHandler(servicio, autorizador));
+                .createContext(
+                        RUTA,
+                        new HistorialPruebasHttpHandler(servicio, autorizador, servicioAuditoria));
     }
 
     @Override
@@ -60,12 +68,14 @@ public final class HistorialPruebasHttpHandler implements HttpHandler {
             throw new ErrorHttp(400, "SOLICITUD_INVALIDA", "No se admiten parámetros de consulta");
         }
 
-        String pacienteId = autenticarPaciente(intercambio);
-        List<PruebaRealizada> pruebas = servicio.consultarHistorial(pacienteId);
+        AutorizadorHistorialPruebas.IdentidadPaciente identidad = autenticarPaciente(intercambio);
+        List<PruebaRealizada> pruebas = servicio.consultarHistorial(
+                identidad.pacienteId(), identidad.usuarioId());
         responderJson(intercambio, 200, JsonHistorialPruebas.serializar(pruebas));
     }
 
-    private String autenticarPaciente(HttpExchange intercambio) {
+    private AutorizadorHistorialPruebas.IdentidadPaciente autenticarPaciente(
+            HttpExchange intercambio) {
         List<String> cabeceras = intercambio.getRequestHeaders().get("Authorization");
         if (cabeceras == null || cabeceras.size() != 1 || !esBearerValido(cabeceras.get(0))) {
             throw new ErrorHttp(401, "NO_AUTENTICADO", "Se requiere una sesión válida");
@@ -77,10 +87,24 @@ public final class HistorialPruebasHttpHandler implements HttpHandler {
             throw new ErrorHttp(401, "NO_AUTENTICADO", "La sesión no es válida");
         }
         AutorizadorHistorialPruebas.IdentidadPaciente paciente = identidad.orElseThrow();
-        if (!paciente.tieneRolPaciente() || paciente.pacienteId() == null || paciente.pacienteId().isBlank()) {
+        if (!paciente.tieneRolPaciente()
+                || paciente.pacienteId() == null
+                || paciente.pacienteId().isBlank()) {
+            servicioAuditoria.registrar(
+                    paciente.usuarioId(),
+                    "",
+                    false,
+                    "ACCESO_NO_AUTORIZADO",
+                    "API",
+                    "CONSULTAR_HISTORIAL",
+                    "ENDPOINT",
+                    RUTA);
             throw new ErrorHttp(403, "PROHIBIDO", "Se requiere el rol PACIENTE");
         }
-        return paciente.pacienteId();
+        if (paciente.usuarioId() == null || paciente.usuarioId().isBlank()) {
+            throw new ErrorHttp(401, "NO_AUTENTICADO", "No se pudo identificar al usuario");
+        }
+        return paciente;
     }
 
     private boolean esBearerValido(String cabecera) {

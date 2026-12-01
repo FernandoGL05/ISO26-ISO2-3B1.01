@@ -4,6 +4,7 @@ import es.uclm.esi.iso2.B101.cliente.comunicacion.ClienteAutenticacion;
 import es.uclm.esi.iso2.B101.cliente.modelo.RespuestaLogin;
 import es.uclm.esi.iso2.B101.cliente.modelo.SesionCliente;
 import java.util.Scanner;
+import java.util.Optional;
 
 /**
  * Aplicación cliente de consola para probar el caso de uso CU01 — Iniciar sesión.
@@ -26,6 +27,7 @@ public class AplicacionCliente {
                 System.out.println("2. Iniciar sesión con SSO corporativo");
                 System.out.println("3. Consultar sesión actual");
                 System.out.println("4. Cerrar sesión");
+                System.out.println("5. Gestionar roles y permisos (requiere autorización)");
                 System.out.println("0. Salir");
                 System.out.print("Seleccione una opción: ");
 
@@ -56,6 +58,19 @@ public class AplicacionCliente {
                     case "4" -> {
                         boolean cerrada = controlador.cerrarSesion();
                         System.out.println(cerrada ? "Sesión cerrada correctamente." : "No había ninguna sesión activa.");
+                    }
+
+                    case "5" -> {
+                        if (controlador.verificarSesionActivaEnServidor()) {
+                            Optional<SesionCliente> sesion =
+                                    controlador.obtenerSesionActual();
+                            if (sesion.isPresent()) {
+                                new MenuGestionRoles(urlServidor, sesion.orElseThrow().token())
+                                        .ejecutar(scanner);
+                            }
+                        } else {
+                            System.out.println("Inicia sesión antes de gestionar roles.");
+                        }
                     }
                     case "0" -> ejecutando = false;
                     default -> System.out.println("Opción no válida.");
