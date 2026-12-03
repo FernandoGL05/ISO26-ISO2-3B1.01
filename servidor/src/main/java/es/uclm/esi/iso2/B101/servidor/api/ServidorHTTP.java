@@ -33,6 +33,7 @@ import es.uclm.esi.iso2.B101.servidor.seguridad.AutenticadorSesion;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAutorizacionPermisos;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionRoles;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionPacientes;
 
 /**
  * Servidor HTTP de la aplicacion de radiodiagnostico.
@@ -251,6 +252,14 @@ public class ServidorHTTP {
                 servicioAuditoria);
     }
 
+    public void registrarGestionPacientes(
+            ServicioGestionPacientes servicio,
+            AutenticadorSesion autenticadorSesion,
+            ServicioAuditoria servicioAuditoria) {
+        PacientesHttpHandler.registrarEn(
+                server, servicio, autenticadorSesion, servicioAuditoria);
+    }
+
     private void registrarRutas() {
         server.createContext("/api/auth/login", this::manejarLogin);
         server.createContext("/api/auth/sso", this::manejarLoginSSO);
@@ -358,10 +367,11 @@ public class ServidorHTTP {
 
     private void responderCuerpoAutenticacionDemasiadoGrande(
             HttpExchange exchange) throws IOException {
-        enviarError(
-                exchange, 413, "CUERPO_DEMASIADO_GRANDE",
-                "El cuerpo de autenticación supera el tamaño máximo permitido.");
-        exchange.close();
+        try (exchange) {
+            enviarError(
+                    exchange, 413, "CUERPO_DEMASIADO_GRANDE",
+                    "El cuerpo de autenticación supera el tamaño máximo permitido.");
+        }
     }
 
     private void manejarValidarSesion(HttpExchange exchange)
