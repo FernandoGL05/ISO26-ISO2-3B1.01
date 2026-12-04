@@ -22,6 +22,8 @@ import es.uclm.esi.iso2.B101.servidor.api.ServidorHTTP;
 import es.uclm.esi.iso2.B101.servidor.dominio.Cita;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioCitasMemoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAutenticacion;
+import es.uclm.esi.iso2.B101.cliente.comunicacion.ClienteRolesHttp;
+import java.util.Set;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -183,6 +185,35 @@ class AplicacionServidorE2EIntegracionTest {
         reloj.avanzar(ServicioAutenticacion.DURACION_SESION_POR_DEFECTO.plusSeconds(1));
         assertSesionRechazadaEnEndpointsProtegidos(tokenCaducado);
         assertFalse(autenticacion.validarSesion(tokenCaducado).isPresent());
+    }
+
+    @Test
+    void administradorGestionaRolesDesdeElClienteYLaAsignacionInvalidaLaSesion()
+            throws Exception {
+        String tokenAdmin = iniciarSesion("admin1", "admin123");
+        String tokenPaciente = iniciarSesion("paciente1", "paciente123");
+
+        ClienteRolesHttp clienteAdmin =
+                new ClienteRolesHttp(baseUrl, tokenAdmin);
+        ClienteRolesHttp clientePaciente =
+                new ClienteRolesHttp(baseUrl, tokenPaciente);
+
+        assertEquals(403, clientePaciente.listarRoles().codigoHttp());
+
+        var creada = clienteAdmin.crearRol(
+                "Paciente temporal", Set.of("CONSULTAR_CITAS"));
+        assertEquals(201, creada.codigoHttp());
+
+        String rolId =
+                JsonClienteUtil.parsearObjetoPlano(creada.cuerpoJson()).get("id");
+        assertTrue(rolId != null && !rolId.isBlank());
+
+        assertEquals(
+                200,
+                clienteAdmin.asignarRol("USR-001", rolId).codigoHttp());
+
+        assertFalse(autenticacion.validarSesion(tokenPaciente).isPresent());
+        assertEquals(200, clienteAdmin.listarRoles().codigoHttp());
     }
 
     private String iniciarSesion(String usuario, String contrasena) {

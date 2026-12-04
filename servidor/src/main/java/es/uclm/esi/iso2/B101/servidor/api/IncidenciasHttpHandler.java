@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import es.uclm.esi.iso2.B101.servidor.dominio.Incidencia;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioIncidencias;
 import java.io.IOException;
 import java.net.URLDecoder;
@@ -22,16 +23,24 @@ public final class IncidenciasHttpHandler implements HttpHandler {
 
     private final ServicioIncidencias servicio;
     private final AutorizadorIncidencias autorizador;
+    private final ServicioAuditoria servicioAuditoria;
 
-    public IncidenciasHttpHandler(ServicioIncidencias servicio, AutorizadorIncidencias autorizador) {
+    public IncidenciasHttpHandler(
+            ServicioIncidencias servicio,
+            AutorizadorIncidencias autorizador,
+            ServicioAuditoria servicioAuditoria) {
         this.servicio = Objects.requireNonNull(servicio, "servicio no puede ser nulo");
         this.autorizador = Objects.requireNonNull(autorizador, "autorizador no puede ser nulo");
+        this.servicioAuditoria = Objects.requireNonNull(servicioAuditoria, "servicioAuditoria no puede ser nulo");
     }
 
     public static void registrarEn(
-            HttpServer servidor, ServicioIncidencias servicio, AutorizadorIncidencias autorizador) {
+            HttpServer servidor,
+            ServicioIncidencias servicio,
+            AutorizadorIncidencias autorizador,
+            ServicioAuditoria servicioAuditoria) {
         Objects.requireNonNull(servidor, "servidor no puede ser nulo")
-                .createContext(RUTA, new IncidenciasHttpHandler(servicio, autorizador));
+                .createContext(RUTA, new IncidenciasHttpHandler(servicio, autorizador, servicioAuditoria));
     }
 
     @Override
@@ -67,31 +76,56 @@ public final class IncidenciasHttpHandler implements HttpHandler {
             throw new ErrorHttp(400, "SOLICITUD_INVALIDA", "No se admiten parámetros de consulta");
         }
 
-        String pacienteId = autenticarPaciente(intercambio);
+        String operacion = operacionAuditoria(ruta, intercambio.getRequestMethod());
+        AutorizadorIncidencias.IdentidadPaciente identidad =
+                autenticarPaciente(intercambio, ruta, operacion);
+        String pacienteId = identidad.pacienteId();
         switch (ruta.operacion) {
             case COLECCION -> {
                 if ("POST".equals(intercambio.getRequestMethod())) {
-                    crearIncidencia(intercambio, pacienteId);
+                    crearIncidencia(intercambio, identidad);
                 } else {
                     List<Incidencia> incidencias = servicio.consultarIncidencias(pacienteId);
+                    registrarAuditoria(
+                            identidad, operacion, "PACIENTE", pacienteId, true, "OK");
                     responderJson(intercambio, 200, JsonIncidencias.serializarLista(incidencias));
                 }
             }
             case CONSULTAR_DETALLE -> {
-                Incidencia incidencia = servicio.consultarDetalle(pacienteId, ruta.incidenciaId);
+                Incidencia incidencia;
+                try {
+                    incidencia = servicio.consultarDetalle(pacienteId, ruta.incidenciaId);
+                } catch (java.util.NoSuchElementException error) {
+                    registrarAuditoria(
+                            identidad,
+                            operacion,
+                            "INCIDENCIA",
+                            ruta.incidenciaId,
+                            false,
+                            "NO_ENCONTRADA_O_NO_AUTORIZADA");
+                    throw error;
+                }
+                registrarAuditoria(
+                        identidad, operacion, "INCIDENCIA", incidencia.getId(), true, "OK");
                 responderJson(intercambio, 200, JsonIncidencias.serializar(incidencia));
             }
         }
     }
 
-    private void crearIncidencia(HttpExchange intercambio, String pacienteId) throws IOException {
+    private void crearIncidencia(
+            HttpExchange intercambio,
+            AutorizadorIncidencias.IdentidadPaciente identidad) throws IOException {
         JsonIncidencias.DatosCreacion datos = parsearCuerpo(intercambio);
         Incidencia incidencia =
-                servicio.comunicarIncidencia(pacienteId, datos.asunto(), datos.descripcion(), datos.citaId());
+                servicio.comunicarIncidencia(
+                        identidad.pacienteId(), datos.asunto(), datos.descripcion(), datos.citaId());
+        registrarAuditoria(
+                identidad, "COMUNICAR_INCIDENCIA", "INCIDENCIA", incidencia.getId(), true, "OK");
         responderJson(intercambio, 201, JsonIncidencias.serializar(incidencia));
     }
 
-    private String autenticarPaciente(HttpExchange intercambio) {
+    private AutorizadorIncidencias.IdentidadPaciente autenticarPaciente(
+            HttpExchange intercambio, Ruta ruta, String operacion) {
         List<String> cabeceras = intercambio.getRequestHeaders().get("Authorization");
         if (cabeceras == null || cabeceras.size() != 1 || !esBearerValido(cabeceras.get(0))) {
             throw new ErrorHttp(401, "NO_AUTENTICADO", "Se requiere una sesión válida");
@@ -104,9 +138,41 @@ public final class IncidenciasHttpHandler implements HttpHandler {
         }
         AutorizadorIncidencias.IdentidadPaciente paciente = identidad.orElseThrow();
         if (!paciente.tieneRolPaciente() || paciente.pacienteId() == null || paciente.pacienteId().isBlank()) {
+            registrarAuditoria(
+                    paciente,
+                    operacion,
+                    ruta.operacion == Operacion.CONSULTAR_DETALLE ? "INCIDENCIA" : "ENDPOINT",
+                    ruta.operacion == Operacion.CONSULTAR_DETALLE ? ruta.incidenciaId : RUTA,
+                    false,
+                    "ACCESO_NO_AUTORIZADO");
             throw new ErrorHttp(403, "PROHIBIDO", "Se requiere el rol PACIENTE");
         }
-        return paciente.pacienteId();
+        return paciente;
+    }
+
+    private String operacionAuditoria(Ruta ruta, String metodo) {
+        if (ruta.operacion == Operacion.CONSULTAR_DETALLE) {
+            return "CONSULTAR_DETALLE_INCIDENCIA";
+        }
+        return "POST".equals(metodo) ? "COMUNICAR_INCIDENCIA" : "CONSULTAR_INCIDENCIAS";
+    }
+
+    private void registrarAuditoria(
+            AutorizadorIncidencias.IdentidadPaciente identidad,
+            String operacion,
+            String tipoRecurso,
+            String recursoId,
+            boolean exito,
+            String motivo) {
+        servicioAuditoria.registrar(
+                identidad.usuarioId(),
+                "",
+                exito,
+                motivo,
+                "API",
+                operacion,
+                tipoRecurso,
+                recursoId);
     }
 
     private JsonIncidencias.DatosCreacion parsearCuerpo(HttpExchange intercambio) throws IOException {

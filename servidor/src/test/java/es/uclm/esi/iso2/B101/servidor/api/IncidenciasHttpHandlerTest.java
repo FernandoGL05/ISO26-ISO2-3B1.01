@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sun.net.httpserver.HttpServer;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioAuditoriaAccesoMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioIncidenciasMemoria;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioIncidencias;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -26,26 +28,31 @@ class IncidenciasHttpHandlerTest {
     private HttpServer servidor;
     private HttpClient cliente;
     private ServicioIncidencias servicio;
+    private ServicioAuditoria servicioAuditoria;
 
     @BeforeEach
     void iniciarServidorTemporal() throws IOException {
         servicio = new ServicioIncidencias(
                 new RepositorioIncidenciasMemoria(),
                 Clock.fixed(Instant.parse("2026-11-21T11:00:00Z"), ZoneOffset.UTC));
+        servicioAuditoria = new ServicioAuditoria(new RepositorioAuditoriaAccesoMemoria());
         AutorizadorIncidencias autorizador = cabecera -> {
             if ("Bearer token-paciente".equals(cabecera)) {
-                return Optional.of(new AutorizadorIncidencias.IdentidadPaciente(true, "paciente-1"));
+                return Optional.of(
+                        new AutorizadorIncidencias.IdentidadPaciente(true, "paciente-1", "USR-001"));
             }
             if ("Bearer token-otro".equals(cabecera)) {
-                return Optional.of(new AutorizadorIncidencias.IdentidadPaciente(true, "paciente-2"));
+                return Optional.of(
+                        new AutorizadorIncidencias.IdentidadPaciente(true, "paciente-2", "USR-002"));
             }
             if ("Bearer token-sin-rol".equals(cabecera)) {
-                return Optional.of(new AutorizadorIncidencias.IdentidadPaciente(false, "usuario-1"));
+                return Optional.of(
+                        new AutorizadorIncidencias.IdentidadPaciente(false, null, "USR-003"));
             }
             return Optional.empty();
         };
         servidor = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        IncidenciasHttpHandler.registrarEn(servidor, servicio, autorizador);
+        IncidenciasHttpHandler.registrarEn(servidor, servicio, autorizador, servicioAuditoria);
         servidor.start();
         cliente = HttpClient.newHttpClient();
     }
@@ -70,6 +77,12 @@ class IncidenciasHttpHandlerTest {
         assertTrue(respuesta.body().contains("\"descripcion\":\"Primera línea\\nSegunda \\\\ línea\""));
         assertTrue(respuesta.body().contains("\"citaId\":\"cita-123\""));
         assertEquals(1, servicio.consultarIncidencias("paciente-1").size());
+        var registro = servicioAuditoria.consultarTodos().get(0);
+        assertEquals("USR-001", registro.usuarioId());
+        assertEquals("COMUNICAR_INCIDENCIA", registro.operacion());
+        assertEquals("INCIDENCIA", registro.tipoRecurso());
+        assertFalse(registro.recursoId().contains("descripcion"));
+        assertTrue(registro.exito());
     }
 
     @Test
@@ -100,6 +113,12 @@ class IncidenciasHttpHandlerTest {
         assertFalse(lista.body().contains("Ajena"));
         assertEquals(200, detalle.statusCode());
         assertTrue(detalle.body().contains("\"id\":\"" + creada + "\""));
+        var registros = servicioAuditoria.consultarTodos();
+        assertEquals(2, registros.size());
+        assertEquals("CONSULTAR_INCIDENCIAS", registros.get(0).operacion());
+        assertEquals("paciente-1", registros.get(0).recursoId());
+        assertEquals("CONSULTAR_DETALLE_INCIDENCIA", registros.get(1).operacion());
+        assertEquals(creada, registros.get(1).recursoId());
     }
 
     @Test
@@ -111,6 +130,12 @@ class IncidenciasHttpHandlerTest {
 
         assertEquals(404, respuesta.statusCode());
         assertTrue(respuesta.body().contains("\"codigoError\":\"NO_ENCONTRADO\""));
+        var registro = servicioAuditoria.consultarTodos().get(0);
+        assertEquals("USR-001", registro.usuarioId());
+        assertEquals("CONSULTAR_DETALLE_INCIDENCIA", registro.operacion());
+        assertEquals(idAjeno, registro.recursoId());
+        assertFalse(registro.exito());
+        assertEquals("NO_ENCONTRADA_O_NO_AUTORIZADA", registro.motivo());
     }
 
     @Test
@@ -130,6 +155,11 @@ class IncidenciasHttpHandlerTest {
 
         assertEquals(403, respuesta.statusCode());
         assertTrue(respuesta.body().contains("\"codigoError\":\"PROHIBIDO\""));
+        var registro = servicioAuditoria.consultarTodos().get(0);
+        assertEquals("USR-003", registro.usuarioId());
+        assertEquals("CONSULTAR_INCIDENCIAS", registro.operacion());
+        assertFalse(registro.exito());
+        assertEquals("ACCESO_NO_AUTORIZADO", registro.motivo());
     }
 
     @Test

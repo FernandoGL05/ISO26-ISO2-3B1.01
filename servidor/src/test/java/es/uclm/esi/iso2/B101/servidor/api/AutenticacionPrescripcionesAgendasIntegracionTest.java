@@ -28,6 +28,7 @@ import es.uclm.esi.iso2.B101.servidor.seguridad.GestorContrasenas;
 import es.uclm.esi.iso2.B101.servidor.servicio.PoliticaPrescripcionDiagnosticaPorVinculo;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAgendas;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAutenticacion;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioCitas;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioEncuestasSatisfaccion;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioHistorialPruebas;
@@ -80,10 +81,13 @@ class AutenticacionPrescripcionesAgendasIntegracionTest {
                 "USR-006", "medico2", "Médico dos", "medico123", Rol.MEDICO, true, gestorContrasenas);
 
         relojAutenticacion = new MutableClock(AHORA, ZoneOffset.UTC);
+        RepositorioAuditoriaAccesoMemoria repositorioAuditoria =
+                new RepositorioAuditoriaAccesoMemoria();
+        ServicioAuditoria servicioAuditoria = new ServicioAuditoria(repositorioAuditoria);
         ServicioAutenticacion servicioAutenticacion = new ServicioAutenticacion(
                 repositorioUsuarios,
                 new RepositorioSesionesMemoria(),
-                new RepositorioAuditoriaAccesoMemoria(),
+                repositorioAuditoria,
                 gestorContrasenas,
                 new GeneradorTokens(),
                 new ProveedorSSOSimulado(),
@@ -125,7 +129,8 @@ class AutenticacionPrescripcionesAgendasIntegracionTest {
         ServicioNotificaciones servicioNotificaciones =
                 new ServicioNotificaciones(new RepositorioNotificacionesMemoria());
         ServicioHistorialPruebas servicioHistorial =
-                new ServicioHistorialPruebas(new RepositorioHistorialPruebasMemoria());
+                new ServicioHistorialPruebas(
+                        new RepositorioHistorialPruebasMemoria(), servicioAuditoria);
         ServicioIncidencias servicioIncidencias =
                 new ServicioIncidencias(new RepositorioIncidenciasMemoria());
         ServicioEncuestasSatisfaccion servicioEncuestas = new ServicioEncuestasSatisfaccion(
@@ -165,7 +170,8 @@ class AutenticacionPrescripcionesAgendasIntegracionTest {
                 new AutorizadorSeguimientosPorSesion(autenticadorSesion, asociaciones),
                 servicioPrescripcionesSeguimiento,
                 new AutorizadorPrescripcionesSeguimientoPorSesion(autenticadorSesion, asociaciones),
-                servicioAgendas);
+                servicioAgendas,
+                servicioAuditoria);
         servidor.iniciar();
         baseUrl = "http://127.0.0.1:" + servidor.getPuerto();
     }

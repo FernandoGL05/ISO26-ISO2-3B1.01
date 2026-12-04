@@ -20,6 +20,7 @@ import es.uclm.esi.iso2.B101.servidor.seguridad.GeneradorTokens;
 import es.uclm.esi.iso2.B101.servidor.seguridad.GestorContrasenas;
 import es.uclm.esi.iso2.B101.servidor.servicio.PoliticaPrescripcionDiagnosticaPorVinculo;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAutenticacion;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioCitas;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioPrescripcionesDiagnosticas;
 import java.io.IOException;
@@ -37,6 +38,8 @@ import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioRolesMemoria;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAutorizacionPermisos;
 
 class AutenticacionCasosUsoIntegracionTest {
     private static final String RUTA_CITAS = "/api/citas";
@@ -59,10 +62,13 @@ class AutenticacionCasosUsoIntegracionTest {
         repositorioUsuarios.registrarUsuario(
                 "USR-006", "medico2", "Médico dos", "medico123", Rol.MEDICO, true, gestorContrasenas);
         repositorioSesiones = new RepositorioSesionesMemoria();
+        RepositorioAuditoriaAccesoMemoria repositorioAuditoria =
+                new RepositorioAuditoriaAccesoMemoria();
+        ServicioAuditoria servicioAuditoria = new ServicioAuditoria(repositorioAuditoria);
         ServicioAutenticacion servicioAutenticacion = new ServicioAutenticacion(
                 repositorioUsuarios,
                 repositorioSesiones,
-                new RepositorioAuditoriaAccesoMemoria(),
+                repositorioAuditoria,
                 gestorContrasenas,
                 new GeneradorTokens(),
                 new ProveedorSSOSimulado());
@@ -71,6 +77,10 @@ class AutenticacionCasosUsoIntegracionTest {
                 Map.of("USR-001", "paciente-1", "USR-005", "paciente-2"),
                 Map.of("USR-002", "medico-1", "USR-006", "medico-2"));
         AutenticadorSesion autenticadorSesion = new AutenticadorSesion(servicioAutenticacion);
+        ServicioAutorizacionPermisos servicioPermisos =
+        new ServicioAutorizacionPermisos(
+                repositorioUsuarios,
+                RepositorioRolesMemoria.conRolesPorDefecto());
 
         RepositorioCitasMemoria repositorioCitas = new RepositorioCitasMemoria();
         repositorioCitas.guardar(new Cita("cita-1", "paciente-1", "Radiografía", FECHA_CITA));
@@ -89,9 +99,10 @@ class AutenticacionCasosUsoIntegracionTest {
                 0,
                 servicioAutenticacion,
                 servicioCitas,
-                new AutorizadorCitasPorSesion(autenticadorSesion, asociaciones),
+                new AutorizadorCitasPorSesion(autenticadorSesion, asociaciones, servicioPermisos),
                 servicioPrescripciones,
-                new AutorizadorPrescripcionesPorSesion(autenticadorSesion, asociaciones));
+                new AutorizadorPrescripcionesPorSesion(autenticadorSesion, asociaciones),
+                servicioAuditoria);
         servidor.iniciar();
         baseUrl = "http://127.0.0.1:" + servidor.getPuerto();
     }

@@ -5,8 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sun.net.httpserver.HttpServer;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioAuditoriaAccesoMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioNecesidadesCitaSeguimientoMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioPrescripcionesSeguimientoMemoria;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioPrescripcionesSeguimiento;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -30,6 +32,7 @@ class PrescripcionesSeguimientoHttpHandlerTest {
     private HttpServer servidor;
     private HttpClient cliente;
     private AtomicInteger siguienteId;
+    private ServicioAuditoria servicioAuditoria;
 
     @BeforeEach
     void iniciarServidorTemporal() throws IOException {
@@ -42,17 +45,22 @@ class PrescripcionesSeguimientoHttpHandlerTest {
                 2,
                 12,
                 () -> "id-" + siguienteId.incrementAndGet());
+        servicioAuditoria = new ServicioAuditoria(new RepositorioAuditoriaAccesoMemoria());
         AutorizadorPrescripcionesSeguimiento autorizador = cabecera -> switch (cabecera) {
             case "Bearer medico-1" -> Optional.of(
-                    new AutorizadorPrescripcionesSeguimiento.IdentidadMedico(true, "medico-1"));
+                    new AutorizadorPrescripcionesSeguimiento.IdentidadMedico(
+                            true, "medico-1", "USR-004"));
             case "Bearer medico-2" -> Optional.of(
-                    new AutorizadorPrescripcionesSeguimiento.IdentidadMedico(true, "medico-2"));
+                    new AutorizadorPrescripcionesSeguimiento.IdentidadMedico(
+                            true, "medico-2", "USR-005"));
             case "Bearer sin-rol" -> Optional.of(
-                    new AutorizadorPrescripcionesSeguimiento.IdentidadMedico(false, "usuario-1"));
+                    new AutorizadorPrescripcionesSeguimiento.IdentidadMedico(
+                            false, null, "USR-003"));
             default -> Optional.empty();
         };
         servidor = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        PrescripcionesSeguimientoHttpHandler.registrarEn(servidor, servicio, autorizador);
+        PrescripcionesSeguimientoHttpHandler.registrarEn(
+                servidor, servicio, autorizador, servicioAuditoria);
         servidor.start();
         cliente = HttpClient.newHttpClient();
     }
@@ -88,6 +96,15 @@ class PrescripcionesSeguimientoHttpHandlerTest {
         assertTrue(necesidades.body().contains("\"fechaPrevista\":\"2024-01-31\""));
         assertTrue(necesidades.body().contains("\"estado\":\"PENDIENTE_PROGRAMACION\""));
         assertTrue(necesidades.body().contains("\"citaId\":null"));
+        var registros = servicioAuditoria.consultarTodos();
+        assertEquals(4, registros.size());
+        assertEquals("USR-004", registros.get(0).usuarioId());
+        assertEquals("REGISTRAR_PRESCRIPCION_SEGUIMIENTO", registros.get(0).operacion());
+        assertEquals("CONSULTAR_PRESCRIPCIONES_SEGUIMIENTO", registros.get(1).operacion());
+        assertEquals("CONSULTAR_DETALLE_PRESCRIPCION_SEGUIMIENTO", registros.get(2).operacion());
+        assertEquals("CONSULTAR_NECESIDADES_CITA_SEGUIMIENTO", registros.get(3).operacion());
+        assertTrue(registros.stream().allMatch(registro -> registro.exito()));
+        assertTrue(registros.stream().allMatch(registro -> "OK".equals(registro.motivo())));
     }
 
     @Test
@@ -110,6 +127,14 @@ class PrescripcionesSeguimientoHttpHandlerTest {
         assertEquals(
                 404,
                 enviar("GET", RUTA + "/id-1/necesidades-cita", "Bearer medico-2", null, null).statusCode());
+        var registros = servicioAuditoria.consultarTodos();
+        assertEquals(6, registros.size());
+        assertEquals("CONSULTAR_DETALLE_PRESCRIPCION_SEGUIMIENTO", registros.get(4).operacion());
+        assertFalse(registros.get(4).exito());
+        assertEquals("NO_ENCONTRADA_O_NO_AUTORIZADA", registros.get(4).motivo());
+        assertEquals("CONSULTAR_NECESIDADES_CITA_SEGUIMIENTO", registros.get(5).operacion());
+        assertFalse(registros.get(5).exito());
+        assertEquals("NO_ENCONTRADA_O_NO_AUTORIZADA", registros.get(5).motivo());
     }
 
     @Test
@@ -127,6 +152,15 @@ class PrescripcionesSeguimientoHttpHandlerTest {
                 cuerpo("denegado", "RM", "Control", 1, "2024-02-01", "PREFERENTE"));
         assertEquals(403, denegada.statusCode());
         assertEquals("[]", enviar("GET", RUTA, "Bearer medico-1", null, null).body());
+        var registros = servicioAuditoria.consultarTodos();
+        assertEquals(3, registros.size());
+        assertEquals("USR-003", registros.get(0).usuarioId());
+        assertEquals("CONSULTAR_PRESCRIPCIONES_SEGUIMIENTO", registros.get(0).operacion());
+        assertFalse(registros.get(0).exito());
+        assertEquals("ACCESO_NO_AUTORIZADO", registros.get(0).motivo());
+        assertEquals("REGISTRAR_PRESCRIPCION_SEGUIMIENTO", registros.get(1).operacion());
+        assertEquals("PACIENTE_NO_AUTORIZADO", registros.get(1).motivo());
+        assertFalse(registros.get(1).exito());
     }
 
     @Test

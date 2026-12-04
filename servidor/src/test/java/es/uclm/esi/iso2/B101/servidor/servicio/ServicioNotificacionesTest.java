@@ -10,7 +10,6 @@ import es.uclm.esi.iso2.B101.servidor.dominio.TipoNotificacion;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioNotificacionesMemoria;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;

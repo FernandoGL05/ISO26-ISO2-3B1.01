@@ -122,3 +122,35 @@ prioridad y antigüedad, asignar citas sin solapamientos y
 reutilizar la autenticación común. Incluye validaciones,
 pruebas de concurrencia e integración y verifica el proyecto
 con Maven.”
+
+
+## D-024 · Gestión de roles y permisos (CU24)
+- **Fecha:** 29/11/2026 · **Responsable:** Ainhoa
+- **Contexto:** el administrador del sistema necesita gestionar los roles, los permisos asociados y el rol de cada usuario.
+- **Decisión:** permitir la creación, consulta, modificación y eliminación de roles, la asignación de permisos de un catálogo definido por el sistema y la asignación de un único rol a cada usuario. La autorización se basa en permisos dinámicos: `GESTIONAR_ROLES` permite gestionar roles y `ASIGNAR_ROL_A_USUARIO` permite asignarlos. El rol inicial `ADMINISTRADOR` dispone de ambos permisos; cualquier rol al que se asignen estos permisos podrá realizar las operaciones correspondientes. No se podrá eliminar un rol mientras tenga usuarios asignados; estos deberán reasignarse primero. Los cambios de asignación o permisos invalidarán las sesiones de los usuarios afectados. No se podrá dejar el sistema sin ningún usuario activo con `GESTIONAR_ROLES`. La implementación inicial reutiliza la autorización común y los repositorios en memoria existentes.
+| Permiso | PACIENTE | MEDICO | ADMISION | ADMINISTRADOR |
+|---|---|---|---|---|
+| `citas.consultar` | sí | no | no | no |
+| `historial.consultar` | sí | no | no | no |
+| `pruebas.prescribir` | no | sí | no | no |
+| `lista_espera.gestionar` | no | no | sí | no |
+| `roles.gestionar` | no | no | no | sí |
+| `usuarios.asignar_rol` | no | no | no | sí |
+- **Alternativas:** conservar los roles fijos en un `enum`; permitir varios roles por usuario; eliminar roles aunque tengan usuarios asignados; permitir que los administradores definan permisos arbitrarios.
+- **Motivo:** permitir administrar el acceso desde el sistema sin duplicar la autorización, mantener el modelo de un rol por usuario y evitar dejar el sistema sin una persona autorizada para gestionar roles.
+- **Validación:** se han añadido pruebas de servicio, del manejador HTTP, del cliente HTTP y de integración extremo a extremo para las operaciones, los permisos y la invalidación de sesiones. La usuaria confirmó `BUILD SUCCESS` para `mvn -B clean verify` el 30/11/2026.
+- **Limitaciones:** los datos se conservarán en memoria y se perderán al reiniciar. El catálogo de permisos será definido por el sistema; esta versión no permitirá crear permisos arbitrarios ni asignar varios roles a un usuario.
+
+### Uso de IA
+Se utilizó Copilot como apoyo para concretar el alcance y planificar la implementación del CU24.
+Prompt resumido de la conversación:
+
+“Ayúdame a concretar e implementar el CU24 de gestión de roles y permisos, incluyendo la asignación de permisos a roles y de un único rol a cada usuario, siguiendo la arquitectura existente y documentando las decisiones y validaciones.”
+
+## D-025 · Auditoría de actividades y accesos (CU25)
+- **Contexto:** el sistema debe registrar actividades relevantes y accesos a datos clínicos, y permitir su consulta por el administrador.
+- **Decisión:** reutilizar el registro y repositorio de auditoría existentes. Registrar fecha y hora, usuario, operación, tipo e identificador del recurso, resultado y motivo del rechazo cuando corresponda. Incluir accesos y operaciones sobre datos clínicos, inicios y cierres de sesión, y cambios relevantes de configuración, como la gestión de roles. Permitir que el administrador consulte los registros mediante una operación protegida con un permiso específico de auditoría.
+- **Privacidad:** no guardar cuerpos de peticiones, contenido clínico, contraseñas ni tokens.
+- **Persistencia y límites:** almacenamiento en memoria; los registros se pierden al reiniciar el servidor.
+- **Motivo:** poder investigar quién accedió o intentó acceder a un recurso y qué operación realizó, evitando guardar información clínica innecesaria.
+- **Validación:** la usuaria confirmó `BUILD SUCCESS` para `mvn -pl servidor -am test` el 01/12/2026 tras instrumentar los accesos clínicos, la autenticación, la gestión de roles y la consulta de auditoría.

@@ -27,6 +27,7 @@ import es.uclm.esi.iso2.B101.servidor.seguridad.GeneradorTokens;
 import es.uclm.esi.iso2.B101.servidor.seguridad.GestorContrasenas;
 import es.uclm.esi.iso2.B101.servidor.servicio.PoliticaPrescripcionDiagnosticaPorVinculo;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAutenticacion;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioCitas;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioEncuestasSatisfaccion;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioHistorialPruebas;
@@ -85,10 +86,13 @@ class AutenticacionCasosUsoPacienteIntegracionTest {
                 "USR-005", "paciente2", "Paciente dos", "paciente123", Rol.PACIENTE, true, gestorContrasenas);
         repositorioSesiones = new RepositorioSesionesMemoria();
         relojAutenticacion = new RelojMutable(AHORA, ZoneOffset.UTC);
+        RepositorioAuditoriaAccesoMemoria repositorioAuditoria =
+                new RepositorioAuditoriaAccesoMemoria();
+        ServicioAuditoria servicioAuditoria = new ServicioAuditoria(repositorioAuditoria);
         ServicioAutenticacion servicioAutenticacion = new ServicioAutenticacion(
                 repositorioUsuarios,
                 repositorioSesiones,
-                new RepositorioAuditoriaAccesoMemoria(),
+                repositorioAuditoria,
                 gestorContrasenas,
                 new GeneradorTokens(),
                 new ProveedorSSOSimulado(),
@@ -111,7 +115,8 @@ class AutenticacionCasosUsoPacienteIntegracionTest {
         notificacionPacienteDos = servicioNotificaciones.registrarInformeDisponible("paciente-2", "informe-2");
 
         RepositorioHistorialPruebasMemoria repositorioHistorial = new RepositorioHistorialPruebasMemoria();
-        servicioHistorial = new ServicioHistorialPruebas(repositorioHistorial);
+        servicioHistorial = new ServicioHistorialPruebas(
+                repositorioHistorial, servicioAuditoria);
         servicioHistorial.registrarPruebaRealizada(
                 "prueba-paciente-1", "paciente-1", "TAC", LocalDateTime.of(2026, 11, 20, 10, 0), "solicitud-1");
         servicioHistorial.registrarPruebaRealizada(
@@ -175,7 +180,8 @@ class AutenticacionCasosUsoPacienteIntegracionTest {
                 servicioEncuestas,
                 new AutorizadorEncuestasPorSesion(autenticadorSesion, asociaciones),
                 servicioSeguimientos,
-                new AutorizadorSeguimientosPorSesion(autenticadorSesion, asociaciones));
+                new AutorizadorSeguimientosPorSesion(autenticadorSesion, asociaciones),
+                servicioAuditoria);
         servidor.iniciar();
         baseUrl = "http://127.0.0.1:" + servidor.getPuerto();
     }

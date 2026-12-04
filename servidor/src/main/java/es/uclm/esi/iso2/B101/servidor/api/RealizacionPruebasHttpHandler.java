@@ -4,7 +4,9 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import es.uclm.esi.iso2.B101.servidor.dominio.Incidencia;
+import es.uclm.esi.iso2.B101.servidor.dominio.PruebaRealizada;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioRealizacionPruebas;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -21,19 +23,28 @@ public final class RealizacionPruebasHttpHandler implements HttpHandler {
 
     private final ServicioRealizacionPruebas servicio;
     private final AutorizadorPrescripcionesDiagnosticas autorizador;
+    private final ServicioAuditoria servicioAuditoria;
 
     public RealizacionPruebasHttpHandler(
-            ServicioRealizacionPruebas servicio, AutorizadorPrescripcionesDiagnosticas autorizador) {
+            ServicioRealizacionPruebas servicio,
+            AutorizadorPrescripcionesDiagnosticas autorizador,
+            ServicioAuditoria servicioAuditoria) {
         this.servicio = Objects.requireNonNull(servicio, "servicio no puede ser nulo");
         this.autorizador = Objects.requireNonNull(autorizador, "autorizador no puede ser nulo");
+        this.servicioAuditoria = Objects.requireNonNull(
+                servicioAuditoria, "servicioAuditoria no puede ser nulo");
     }
 
     public static void registrarEn(
             HttpServer servidor,
             ServicioRealizacionPruebas servicio,
-            AutorizadorPrescripcionesDiagnosticas autorizador) {
+            AutorizadorPrescripcionesDiagnosticas autorizador,
+            ServicioAuditoria servicioAuditoria) {
         Objects.requireNonNull(servidor, "servidor no puede ser nulo")
-                .createContext(RUTA, new RealizacionPruebasHttpHandler(servicio, autorizador));
+                .createContext(
+                        RUTA,
+                        new RealizacionPruebasHttpHandler(
+                                servicio, autorizador, servicioAuditoria));
     }
 
     @Override
@@ -67,28 +78,89 @@ public final class RealizacionPruebasHttpHandler implements HttpHandler {
         if (intercambio.getRequestURI().getRawQuery() != null) {
             throw new ErrorHttp(400, "SOLICITUD_INVALIDA", "No se admiten parámetros de consulta");
         }
-        String medicoId = autenticarMedico(intercambio);
+        AutorizadorPrescripcionesDiagnosticas.IdentidadMedico identidad =
+                autenticarMedico(intercambio);
         JsonRealizacionPruebas.DatosRegistro datos = JsonRealizacionPruebas.parsear(leerCuerpo(intercambio));
         switch (datos.resultado()) {
             case "REALIZADA" -> {
                 if (datos.descripcion() != null) {
                     throw new IllegalArgumentException("descripcion solo aplica al resultado INCIDENCIA");
                 }
-                responderJson(intercambio, 201, JsonRealizacionPruebas.prueba(
-                        servicio.registrarRealizacion(medicoId, datos.citaId())));
+                PruebaRealizada prueba;
+                try {
+                    prueba = servicio.registrarRealizacion(
+                            identidad.medicoId(), datos.citaId());
+                } catch (java.util.NoSuchElementException error) {
+                    registrarAuditoria(
+                            identidad,
+                            "REGISTRAR_REALIZACION_PRUEBA",
+                            "CITA",
+                            datos.citaId(),
+                            false,
+                            "NO_ENCONTRADA_O_NO_AUTORIZADA");
+                    throw error;
+                } catch (IllegalStateException error) {
+                    registrarAuditoria(
+                            identidad,
+                            "REGISTRAR_REALIZACION_PRUEBA",
+                            "CITA",
+                            datos.citaId(),
+                            false,
+                            "ESTADO_INCOMPATIBLE");
+                    throw error;
+                }
+                registrarAuditoria(
+                        identidad,
+                        "REGISTRAR_REALIZACION_PRUEBA",
+                        "CITA",
+                        datos.citaId(),
+                        true,
+                        "OK");
+                responderJson(
+                        intercambio, 201, JsonRealizacionPruebas.prueba(prueba));
             }
             case "INCIDENCIA" -> {
                 if (datos.descripcion() == null || datos.descripcion().isBlank()) {
                     throw new IllegalArgumentException("descripcion es obligatoria para una incidencia");
                 }
-                Incidencia incidencia = servicio.registrarIncidencia(medicoId, datos.citaId(), datos.descripcion());
+                Incidencia incidencia;
+                try {
+                    incidencia = servicio.registrarIncidencia(
+                            identidad.medicoId(), datos.citaId(), datos.descripcion());
+                } catch (java.util.NoSuchElementException error) {
+                    registrarAuditoria(
+                            identidad,
+                            "REGISTRAR_INCIDENCIA_REALIZACION",
+                            "CITA",
+                            datos.citaId(),
+                            false,
+                            "NO_ENCONTRADA_O_NO_AUTORIZADA");
+                    throw error;
+                } catch (IllegalStateException error) {
+                    registrarAuditoria(
+                            identidad,
+                            "REGISTRAR_INCIDENCIA_REALIZACION",
+                            "CITA",
+                            datos.citaId(),
+                            false,
+                            "ESTADO_INCOMPATIBLE");
+                    throw error;
+                }
+                registrarAuditoria(
+                        identidad,
+                        "REGISTRAR_INCIDENCIA_REALIZACION",
+                        "CITA",
+                        datos.citaId(),
+                        true,
+                        "OK");
                 responderJson(intercambio, 201, JsonIncidencias.serializar(incidencia));
             }
             default -> throw new IllegalArgumentException("resultado debe ser REALIZADA o INCIDENCIA");
         }
     }
 
-    private String autenticarMedico(HttpExchange intercambio) {
+    private AutorizadorPrescripcionesDiagnosticas.IdentidadMedico autenticarMedico(
+            HttpExchange intercambio) {
         List<String> cabeceras = intercambio.getRequestHeaders().get("Authorization");
         if (cabeceras == null || cabeceras.size() != 1 || !esBearerValido(cabeceras.get(0))) {
             throw new ErrorHttp(401, "NO_AUTENTICADO", "Se requiere una sesión válida");
@@ -100,9 +172,36 @@ public final class RealizacionPruebasHttpHandler implements HttpHandler {
         }
         AutorizadorPrescripcionesDiagnosticas.IdentidadMedico medico = identidad.orElseThrow();
         if (!medico.tieneRolMedico() || medico.medicoId() == null || medico.medicoId().isBlank()) {
+            registrarAuditoria(
+                    medico,
+                    "REGISTRAR_RESULTADO_REALIZACION",
+                    "CITA",
+                    RUTA,
+                    false,
+                    medico.tieneRolMedico()
+                            ? "MEDICO_NO_ASOCIADO"
+                            : "ROL_MEDICO_REQUERIDO");
             throw new ErrorHttp(403, "PROHIBIDO", "Se requiere el rol MEDICO");
         }
-        return medico.medicoId();
+        return medico;
+    }
+
+    private void registrarAuditoria(
+            AutorizadorPrescripcionesDiagnosticas.IdentidadMedico identidad,
+            String operacion,
+            String tipoRecurso,
+            String recursoId,
+            boolean exito,
+            String motivo) {
+        servicioAuditoria.registrar(
+                identidad.usuarioId(),
+                "",
+                exito,
+                motivo,
+                "API",
+                operacion,
+                tipoRecurso,
+                recursoId);
     }
 
     private boolean esBearerValido(String cabecera) {

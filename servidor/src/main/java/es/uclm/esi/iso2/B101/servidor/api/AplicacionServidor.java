@@ -45,6 +45,10 @@ import es.uclm.esi.iso2.B101.servidor.servicio.ServicioPrescripcionesDiagnostica
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioPrescripcionesSeguimiento;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioRealizacionPruebas;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioSeguimientos;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioRolesMemoria;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAutorizacionPermisos;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionRoles;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 
 /**
  * Punto de entrada del servidor de Radiodiagnostico del SESCAM.
@@ -117,19 +121,33 @@ public class AplicacionServidor {
 
         GestorContrasenas gestorContrasenas = new GestorContrasenas();
 
+        RepositorioUsuariosMemoria repositorioUsuarios =
+                RepositorioUsuariosMemoria.conUsuariosPorDefecto(
+                        gestorContrasenas);
+        RepositorioRolesMemoria repositorioRoles =
+                RepositorioRolesMemoria.conRolesPorDefecto();
+        ServicioAutorizacionPermisos servicioAutorizacionPermisos =
+                new ServicioAutorizacionPermisos(
+                        repositorioUsuarios, repositorioRoles);
+
         ProveedorSSO proveedorSSO = modoDemostracion
                 ? new ProveedorSSOSimulado()
                 : token -> Optional.empty();
 
-        RepositorioSesionesMemoria repositorioSesiones =
-                new RepositorioSesionesMemoria();
+        RepositorioSesionesMemoria repositorioSesiones = new RepositorioSesionesMemoria();
+
+        RepositorioAuditoriaAccesoMemoria repositorioAuditoria = new RepositorioAuditoriaAccesoMemoria();
+
+        ServicioAuditoria servicioAuditoria = new ServicioAuditoria(repositorioAuditoria);
+
+        ServicioGestionRoles servicioGestionRoles = new ServicioGestionRoles(repositorioRoles,
+                                                        repositorioUsuarios, repositorioSesiones);
 
         ServicioAutenticacion servicioAutenticacion =
                 new ServicioAutenticacion(
-                        RepositorioUsuariosMemoria.conUsuariosPorDefecto(
-                                gestorContrasenas),
+                        repositorioUsuarios,
                         repositorioSesiones,
-                        new RepositorioAuditoriaAccesoMemoria(),
+                        repositorioAuditoria,
                         gestorContrasenas,
                         new GeneradorTokens(),
                         proveedorSSO,
@@ -166,7 +184,7 @@ public class AplicacionServidor {
                 new RepositorioHistorialPruebasMemoria();
 
         ServicioHistorialPruebas servicioHistorialPruebas =
-                new ServicioHistorialPruebas(repositorioHistorialPruebas);
+                new ServicioHistorialPruebas(repositorioHistorialPruebas, servicioAuditoria);
 
         RepositorioIncidenciasMemoria repositorioIncidencias =
                 new RepositorioIncidenciasMemoria();
@@ -235,7 +253,9 @@ public class AplicacionServidor {
                 servicioAutenticacion,
                 servicioCitas,
                 new AutorizadorCitasPorSesion(
-                        autenticadorSesion, asociaciones),
+                        autenticadorSesion,
+                        asociaciones,
+                        servicioAutorizacionPermisos),
                 servicioPrescripciones,
                 autorizadorPrescripciones,
                 servicioNotificaciones,
@@ -260,7 +280,19 @@ public class AplicacionServidor {
                 servicioInformesPrueba,
                 new AutorizadorInformesPruebaPorSesion(
                         autenticadorSesion, asociaciones),
-                servicioRealizacionPruebas);
+                servicioRealizacionPruebas,
+                servicioAuditoria);
+
+                servidor.registrarGestionRoles(
+                        servicioGestionRoles,
+                        autenticadorSesion,
+                        servicioAutorizacionPermisos,
+                        servicioAuditoria);
+
+                servidor.registrarAuditoria(
+                        servicioAuditoria,
+                        autenticadorSesion,
+                        servicioAutorizacionPermisos);
 
         RepositorioListaEsperaMemoria repositorioListaEspera =
                 new RepositorioListaEsperaMemoria();
@@ -281,7 +313,8 @@ public class AplicacionServidor {
         servidor.registrarListaEspera(
                 servicioListaEspera,
                 servicioAsignacion,
-                AutorizadorListaEspera.porSesion(autenticadorSesion));
+                AutorizadorListaEspera.porSesion(autenticadorSesion),
+                servicioAuditoria);
 
         return servidor;
     }

@@ -29,6 +29,10 @@ import es.uclm.esi.iso2.B101.servidor.servicio.ServicioPrescripcionesDiagnostica
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioPrescripcionesSeguimiento;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioRealizacionPruebas;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioSeguimientos;
+import es.uclm.esi.iso2.B101.servidor.seguridad.AutenticadorSesion;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAutorizacionPermisos;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionRoles;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 
 /**
  * Servidor HTTP de la aplicacion de radiodiagnostico.
@@ -58,14 +62,16 @@ public class ServidorHTTP {
             ServicioCitas servicioCitas,
             AutorizadorCitas autorizadorCitas,
             ServicioPrescripcionesDiagnosticas servicioPrescripciones,
-            AutorizadorPrescripcionesDiagnosticas autorizadorPrescripciones)
+            AutorizadorPrescripcionesDiagnosticas autorizadorPrescripciones,
+            ServicioAuditoria servicioAuditoria)
             throws IOException {
         this(puerto, servicioAutenticacion);
 
         Cu02HttpHandler.registrarEn(
-                server, servicioCitas, autorizadorCitas);
+                server, servicioCitas, autorizadorCitas, servicioAuditoria);
         PrescripcionesPruebasHttpHandler.registrarEn(
-                server, servicioPrescripciones, autorizadorPrescripciones);
+                server, servicioPrescripciones, autorizadorPrescripciones,
+                servicioAuditoria);
     }
 
     public ServidorHTTP(
@@ -80,18 +86,23 @@ public class ServidorHTTP {
             ServicioHistorialPruebas servicioHistorialPruebas,
             AutorizadorHistorialPruebas autorizadorHistorialPruebas,
             ServicioIncidencias servicioIncidencias,
-            AutorizadorIncidencias autorizadorIncidencias) throws IOException {
+            AutorizadorIncidencias autorizadorIncidencias,
+            ServicioAuditoria servicioAuditoria) throws IOException {
         this(
                 puerto, servicioAutenticacion,
                 servicioCitas, autorizadorCitas,
-                servicioPrescripciones, autorizadorPrescripciones);
+                servicioPrescripciones, autorizadorPrescripciones,
+                servicioAuditoria);
 
         NotificacionesHttpHandler.registrarEn(
-                server, servicioNotificaciones, autorizadorNotificaciones);
+                server, servicioNotificaciones, autorizadorNotificaciones, servicioAuditoria);
         HistorialPruebasHttpHandler.registrarEn(
-                server, servicioHistorialPruebas, autorizadorHistorialPruebas);
+                server,
+                servicioHistorialPruebas,
+                autorizadorHistorialPruebas,
+                servicioAuditoria);
         IncidenciasHttpHandler.registrarEn(
-                server, servicioIncidencias, autorizadorIncidencias);
+                server, servicioIncidencias, autorizadorIncidencias, servicioAuditoria);
     }
 
     public ServidorHTTP(
@@ -110,19 +121,24 @@ public class ServidorHTTP {
             ServicioEncuestasSatisfaccion servicioEncuestas,
             AutorizadorEncuestas autorizadorEncuestas,
             ServicioSeguimientos servicioSeguimientos,
-            AutorizadorSeguimientos autorizadorSeguimientos) throws IOException {
+            AutorizadorSeguimientos autorizadorSeguimientos,
+            ServicioAuditoria servicioAuditoria) throws IOException {
         this(
                 puerto, servicioAutenticacion,
                 servicioCitas, autorizadorCitas,
                 servicioPrescripciones, autorizadorPrescripciones,
                 servicioNotificaciones, autorizadorNotificaciones,
                 servicioHistorialPruebas, autorizadorHistorialPruebas,
-                servicioIncidencias, autorizadorIncidencias);
+                servicioIncidencias, autorizadorIncidencias,
+                servicioAuditoria);
 
         EncuestasSatisfaccionHttpHandler.registrarEn(
-                server, servicioEncuestas, autorizadorEncuestas);
+                server,
+                servicioEncuestas,
+                autorizadorEncuestas,
+                servicioAuditoria);
         SeguimientosHttpHandler.registrarEn(
-                server, servicioSeguimientos, autorizadorSeguimientos);
+                server, servicioSeguimientos, autorizadorSeguimientos, servicioAuditoria);
     }
 
     public ServidorHTTP(
@@ -144,7 +160,8 @@ public class ServidorHTTP {
             AutorizadorSeguimientos autorizadorSeguimientos,
             ServicioPrescripcionesSeguimiento servicioPrescripcionesSeguimiento,
             AutorizadorPrescripcionesSeguimiento autorizadorPrescripcionesSeguimiento,
-            ServicioAgendas servicioAgendas) throws IOException {
+            ServicioAgendas servicioAgendas,
+            ServicioAuditoria servicioAuditoria) throws IOException {
         this(
                 puerto, servicioAutenticacion,
                 servicioCitas, autorizadorCitas,
@@ -153,14 +170,16 @@ public class ServidorHTTP {
                 servicioHistorialPruebas, autorizadorHistorialPruebas,
                 servicioIncidencias, autorizadorIncidencias,
                 servicioEncuestas, autorizadorEncuestas,
-                servicioSeguimientos, autorizadorSeguimientos);
+                servicioSeguimientos, autorizadorSeguimientos,
+                servicioAuditoria);
 
         PrescripcionesSeguimientoHttpHandler.registrarEn(
                 server,
                 servicioPrescripcionesSeguimiento,
-                autorizadorPrescripcionesSeguimiento);
+                autorizadorPrescripcionesSeguimiento,
+                servicioAuditoria);
         AgendasHttpHandler.registrarEn(
-                server, servicioAgendas, autorizadorPrescripciones);
+                server, servicioAgendas, autorizadorPrescripciones, servicioAuditoria);
     }
 
     public ServidorHTTP(
@@ -185,7 +204,8 @@ public class ServidorHTTP {
             ServicioAgendas servicioAgendas,
             ServicioInformesPrueba servicioInformesPrueba,
             AutorizadorInformesPrueba autorizadorInformesPrueba,
-            ServicioRealizacionPruebas servicioRealizacionPruebas)
+            ServicioRealizacionPruebas servicioRealizacionPruebas,
+            ServicioAuditoria servicioAuditoria)
             throws IOException {
         this(
                 puerto, servicioAutenticacion,
@@ -198,20 +218,37 @@ public class ServidorHTTP {
                 servicioSeguimientos, autorizadorSeguimientos,
                 servicioPrescripcionesSeguimiento,
                 autorizadorPrescripcionesSeguimiento,
-                servicioAgendas);
+                servicioAgendas,
+                servicioAuditoria);
 
         InformesPruebaHttpHandler.registrarEn(
-                server, servicioInformesPrueba, autorizadorInformesPrueba);
+                server, servicioInformesPrueba, autorizadorInformesPrueba,
+                servicioAuditoria);
         RealizacionPruebasHttpHandler.registrarEn(
-                server, servicioRealizacionPruebas, autorizadorPrescripciones);
+                server, servicioRealizacionPruebas, autorizadorPrescripciones,
+                servicioAuditoria);
     }
 
     public void registrarListaEspera(
             ServicioListaEspera gestion,
             ServicioAsignacionListaEspera asignacion,
-            AutorizadorListaEspera autorizador) {
+            AutorizadorListaEspera autorizador,
+            ServicioAuditoria servicioAuditoria) {
         ListaEsperaHttpHandler.registrarEn(
-                server, gestion, asignacion, autorizador);
+                server, gestion, asignacion, autorizador, servicioAuditoria);
+    }
+
+    public void registrarGestionRoles(
+            ServicioGestionRoles servicio,
+            AutenticadorSesion autenticadorSesion,
+            ServicioAutorizacionPermisos autorizacionPermisos,
+            ServicioAuditoria servicioAuditoria) {
+        RolesHttpHandler.registrarEn(
+                server,
+                servicio,
+                autenticadorSesion,
+                autorizacionPermisos,
+                servicioAuditoria);
     }
 
     private void registrarRutas() {
@@ -219,6 +256,13 @@ public class ServidorHTTP {
         server.createContext("/api/auth/sso", this::manejarLoginSSO);
         server.createContext("/api/auth/session", this::manejarValidarSesion);
         server.createContext("/api/auth/logout", this::manejarLogout);
+    }
+
+    public void registrarAuditoria(ServicioAuditoria servicio, AutenticadorSesion autenticadorSesion,
+        ServicioAutorizacionPermisos autorizacionPermisos) {
+                        AuditoriaHttpHandler.registrarEn(
+                                server, servicio, autenticadorSesion,
+                                autorizacionPermisos);
     }
 
     public void iniciar() {

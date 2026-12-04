@@ -3,6 +3,7 @@ package es.uclm.esi.iso2.B101.servidor.api;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAgendas;
 import java.io.IOException;
 import java.net.URLDecoder;
@@ -23,18 +24,24 @@ public final class AgendasHttpHandler implements HttpHandler {
 
     private final ServicioAgendas servicio;
     private final AutorizadorPrescripcionesDiagnosticas autorizador;
+    private final ServicioAuditoria servicioAuditoria;
 
-    public AgendasHttpHandler(ServicioAgendas servicio, AutorizadorPrescripcionesDiagnosticas autorizador) {
+    public AgendasHttpHandler(
+            ServicioAgendas servicio,
+            AutorizadorPrescripcionesDiagnosticas autorizador,
+            ServicioAuditoria servicioAuditoria) {
         this.servicio = Objects.requireNonNull(servicio, "servicio no puede ser nulo");
         this.autorizador = Objects.requireNonNull(autorizador, "autorizador no puede ser nulo");
+        this.servicioAuditoria = Objects.requireNonNull(servicioAuditoria, "servicioAuditoria no puede ser nulo");
     }
 
     public static void registrarEn(
             HttpServer servidor,
             ServicioAgendas servicio,
-            AutorizadorPrescripcionesDiagnosticas autorizador) {
+            AutorizadorPrescripcionesDiagnosticas autorizador,
+            ServicioAuditoria servicioAuditoria) {
         Objects.requireNonNull(servidor, "servidor no puede ser nulo")
-                .createContext(RUTA, new AgendasHttpHandler(servicio, autorizador));
+                .createContext(RUTA, new AgendasHttpHandler(servicio, autorizador, servicioAuditoria));
     }
 
     @Override
@@ -62,18 +69,27 @@ public final class AgendasHttpHandler implements HttpHandler {
             throw new ErrorHttp(405, "METODO_NO_PERMITIDO", "Método HTTP no permitido");
         }
 
-        String medicoId = autenticarMedico(intercambio);
+        AutorizadorPrescripcionesDiagnosticas.IdentidadMedico identidad =
+                autenticarMedico(intercambio);
         Map<String, String> parametros = leerParametros(intercambio.getRequestURI().getRawQuery());
         List<ServicioAgendas.HuecoDisponible> huecos = servicio.consultarDisponibilidad(
-                medicoId,
+                identidad.medicoId(),
                 parametros.get("tipoPrueba"),
                 LocalDateTime.parse(parametros.get("desde")),
                 LocalDateTime.parse(parametros.get("hasta")),
                 Integer.parseInt(parametros.get("duracionMinutos")));
+        registrarAuditoria(
+                identidad,
+                "CONSULTAR_DISPONIBILIDAD_AGENDA",
+                "MEDICO",
+                identidad.medicoId(),
+                true,
+                "OK");
         responderJson(intercambio, 200, JsonAgendas.disponibilidad(huecos));
     }
 
-    private String autenticarMedico(HttpExchange intercambio) {
+    private AutorizadorPrescripcionesDiagnosticas.IdentidadMedico autenticarMedico(
+            HttpExchange intercambio) {
         List<String> cabeceras = intercambio.getRequestHeaders().get("Authorization");
         if (cabeceras == null || cabeceras.size() != 1 || !esBearerValido(cabeceras.get(0))) {
             throw new ErrorHttp(401, "NO_AUTENTICADO", "Se requiere una sesión válida");
@@ -85,9 +101,34 @@ public final class AgendasHttpHandler implements HttpHandler {
         }
         AutorizadorPrescripcionesDiagnosticas.IdentidadMedico medico = identidad.orElseThrow();
         if (!medico.tieneRolMedico() || medico.medicoId() == null || medico.medicoId().isBlank()) {
+            registrarAuditoria(
+                    medico,
+                    "CONSULTAR_DISPONIBILIDAD_AGENDA",
+                    "ENDPOINT",
+                    RUTA,
+                    false,
+                    "ACCESO_NO_AUTORIZADO");
             throw new ErrorHttp(403, "PROHIBIDO", "Se requiere el rol MEDICO");
         }
-        return medico.medicoId();
+        return medico;
+    }
+
+    private void registrarAuditoria(
+            AutorizadorPrescripcionesDiagnosticas.IdentidadMedico identidad,
+            String operacion,
+            String tipoRecurso,
+            String recursoId,
+            boolean exito,
+            String motivo) {
+        servicioAuditoria.registrar(
+                identidad.usuarioId(),
+                "",
+                exito,
+                motivo,
+                "API",
+                operacion,
+                tipoRecurso,
+                recursoId);
     }
 
     private boolean esBearerValido(String cabecera) {

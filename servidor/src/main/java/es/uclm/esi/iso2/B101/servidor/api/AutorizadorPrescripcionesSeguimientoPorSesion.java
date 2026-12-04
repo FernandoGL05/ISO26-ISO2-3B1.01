@@ -22,10 +22,10 @@ public final class AutorizadorPrescripcionesSeguimientoPorSesion
     public Optional<IdentidadMedico> autenticar(String cabeceraAutorizacion) {
         return autenticadorSesion.autenticar(cabeceraAutorizacion).map(identidad -> {
             if (identidad.rol() != Rol.MEDICO) {
-                return new IdentidadMedico(false, null);
+                return new IdentidadMedico(false, null, identidad.usuarioId());
             }
             String medicoId = asociaciones.medicoIdDe(identidad.usuarioId()).orElse(null);
-            return new IdentidadMedico(medicoId != null, medicoId);
+            return new IdentidadMedico(medicoId != null, medicoId, identidad.usuarioId());
         });
     }
 }

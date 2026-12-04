@@ -99,7 +99,7 @@ public class ServicioAutenticacion {
 
         Usuario usuario = usuarioOpt.get();
         if (!usuario.isActivo()) {
-            registrarAuditoria(ahora, usuario.getUsername(), false,
+            registrarAuditoria(ahora, usuario, false,
                     ResultadoAutenticacion.ERROR_CUENTA_INACTIVA, Sesion.ORIGEN_LOCAL);
             return ResultadoAutenticacion.error(
                     ResultadoAutenticacion.ERROR_CUENTA_INACTIVA,
@@ -107,7 +107,7 @@ public class ServicioAutenticacion {
         }
 
         if (usuario.estaBloqueado(ahora)) {
-            registrarAuditoria(ahora, usuario.getUsername(), false,
+            registrarAuditoria(ahora, usuario, false,
                     ResultadoAutenticacion.ERROR_CUENTA_BLOQUEADA, Sesion.ORIGEN_LOCAL);
             return ResultadoAutenticacion.error(
                     ResultadoAutenticacion.ERROR_CUENTA_BLOQUEADA,
@@ -121,7 +121,7 @@ public class ServicioAutenticacion {
             String motivo = usuario.estaBloqueado(ahora)
                     ? ResultadoAutenticacion.ERROR_CUENTA_BLOQUEADA
                     : ResultadoAutenticacion.ERROR_CREDENCIALES_INVALIDAS;
-            registrarAuditoria(ahora, usuario.getUsername(), false, motivo, Sesion.ORIGEN_LOCAL);
+            registrarAuditoria(ahora, usuario, false, motivo, Sesion.ORIGEN_LOCAL);
             if (usuario.estaBloqueado(ahora)) {
                 return ResultadoAutenticacion.error(
                         ResultadoAutenticacion.ERROR_CUENTA_BLOQUEADA,
@@ -136,7 +136,7 @@ public class ServicioAutenticacion {
         repositorioUsuarios.guardar(usuario);
 
         Sesion sesion = crearYGuardarSesion(usuario, ahora, Sesion.ORIGEN_LOCAL);
-        registrarAuditoria(ahora, usuario.getUsername(), true, "OK", Sesion.ORIGEN_LOCAL);
+        registrarAuditoria(ahora, usuario, true, "OK", Sesion.ORIGEN_LOCAL);
         return ResultadoAutenticacion.exito(sesion);
     }
 
@@ -173,7 +173,7 @@ public class ServicioAutenticacion {
 
         Usuario usuario = usuarioOpt.get();
         if (!usuario.isActivo()) {
-            registrarAuditoria(ahora, usuario.getUsername(), false,
+            registrarAuditoria(ahora, usuario, false,
                     ResultadoAutenticacion.ERROR_CUENTA_INACTIVA, Sesion.ORIGEN_SSO);
             return ResultadoAutenticacion.error(
                     ResultadoAutenticacion.ERROR_CUENTA_INACTIVA,
@@ -181,7 +181,7 @@ public class ServicioAutenticacion {
         }
 
         Sesion sesion = crearYGuardarSesion(usuario, ahora, Sesion.ORIGEN_SSO);
-        registrarAuditoria(ahora, usuario.getUsername(), true, "OK", Sesion.ORIGEN_SSO);
+        registrarAuditoria(ahora, usuario, true, "OK", Sesion.ORIGEN_SSO);
         return ResultadoAutenticacion.exito(sesion);
     }
 
@@ -198,7 +198,35 @@ public class ServicioAutenticacion {
      * Cierra (invalida) la sesión asociada al token.
      */
     public boolean cerrarSesion(String token) {
-        return repositorioSesiones.invalidar(token);
+        Optional<Sesion> sesionOpt = repositorioSesiones.buscarPorToken(token);
+        boolean cerrada = repositorioSesiones.invalidar(token);
+
+        if (sesionOpt.isPresent()) {
+            Sesion sesion = sesionOpt.orElseThrow();
+            repositorioAuditoria.registrar(new RegistroAuditoriaAcceso(
+                    clock.instant(),
+                    sesion.getUsuarioId(),
+                    sesion.getUsername(),
+                    cerrada,
+                    cerrada ? "OK" : "SESION_INVALIDA",
+                    sesion.getOrigenAutenticacion(),
+                    "CERRAR_SESION",
+                    "AUTENTICACION",
+                    sesion.getUsuarioId()));
+        } else {
+            repositorioAuditoria.registrar(new RegistroAuditoriaAcceso(
+                    clock.instant(),
+                    "",
+                    "",
+                    false,
+                    "SESION_INVALIDA",
+                    "API",
+                    "CERRAR_SESION",
+                    "AUTENTICACION",
+                    ""));
+        }
+
+        return cerrada;
     }
 
     private Sesion crearYGuardarSesion(Usuario usuario, Instant ahora, String origen) {
@@ -219,5 +247,23 @@ public class ServicioAutenticacion {
 
     private void registrarAuditoria(Instant ahora, String username, boolean exito, String motivo, String origen) {
         repositorioAuditoria.registrar(new RegistroAuditoriaAcceso(ahora, username, exito, motivo, origen));
+    }
+
+    private void registrarAuditoria(
+            Instant ahora,
+            Usuario usuario,
+            boolean exito,
+            String motivo,
+            String origen) {
+        repositorioAuditoria.registrar(new RegistroAuditoriaAcceso(
+                ahora,
+                usuario.getId(),
+                usuario.getUsername(),
+                exito,
+                motivo,
+                origen,
+                "INICIAR_SESION",
+                "AUTENTICACION",
+                usuario.getId()));
     }
 }

@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import es.uclm.esi.iso2.B101.servidor.dominio.SeguimientoPaciente;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioSeguimientos;
 import java.io.IOException;
 import java.net.URLDecoder;
@@ -18,16 +19,24 @@ public final class SeguimientosHttpHandler implements HttpHandler {
 
     private final ServicioSeguimientos servicio;
     private final AutorizadorSeguimientos autorizador;
+    private final ServicioAuditoria servicioAuditoria;
 
-    public SeguimientosHttpHandler(ServicioSeguimientos servicio, AutorizadorSeguimientos autorizador) {
+    public SeguimientosHttpHandler(
+            ServicioSeguimientos servicio,
+            AutorizadorSeguimientos autorizador,
+            ServicioAuditoria servicioAuditoria) {
         this.servicio = Objects.requireNonNull(servicio, "servicio no puede ser nulo");
         this.autorizador = Objects.requireNonNull(autorizador, "autorizador no puede ser nulo");
+        this.servicioAuditoria = Objects.requireNonNull(servicioAuditoria, "servicioAuditoria no puede ser nulo");
     }
 
     public static void registrarEn(
-            HttpServer servidor, ServicioSeguimientos servicio, AutorizadorSeguimientos autorizador) {
+            HttpServer servidor,
+            ServicioSeguimientos servicio,
+            AutorizadorSeguimientos autorizador,
+            ServicioAuditoria servicioAuditoria) {
         Objects.requireNonNull(servidor, "servidor no puede ser nulo")
-                .createContext(RUTA, new SeguimientosHttpHandler(servicio, autorizador));
+                .createContext(RUTA, new SeguimientosHttpHandler(servicio, autorizador, servicioAuditoria));
     }
 
     @Override
@@ -61,17 +70,41 @@ public final class SeguimientosHttpHandler implements HttpHandler {
             throw new ErrorHttp(400, "SOLICITUD_INVALIDA", "No se admiten parámetros de consulta");
         }
 
-        String pacienteId = autenticarPaciente(intercambio);
+        AutorizadorSeguimientos.IdentidadPaciente identidad =
+                autenticarPaciente(intercambio, ruta);
+        String pacienteId = identidad.pacienteId();
         if (ruta.seguimientoId == null) {
             List<SeguimientoPaciente> seguimientos = servicio.consultarSeguimientos(pacienteId);
+            registrarAuditoria(
+                    identidad, "CONSULTAR_SEGUIMIENTOS", "PACIENTE", pacienteId, true, "OK");
             responderJson(intercambio, 200, JsonSeguimientos.serializarLista(seguimientos));
         } else {
-            SeguimientoPaciente seguimiento = servicio.consultarDetalle(pacienteId, ruta.seguimientoId);
+            SeguimientoPaciente seguimiento;
+            try {
+                seguimiento = servicio.consultarDetalle(pacienteId, ruta.seguimientoId);
+            } catch (java.util.NoSuchElementException error) {
+                registrarAuditoria(
+                        identidad,
+                        "CONSULTAR_DETALLE_SEGUIMIENTO",
+                        "SEGUIMIENTO",
+                        ruta.seguimientoId,
+                        false,
+                        "NO_ENCONTRADO_O_NO_AUTORIZADO");
+                throw error;
+            }
+            registrarAuditoria(
+                    identidad,
+                    "CONSULTAR_DETALLE_SEGUIMIENTO",
+                    "SEGUIMIENTO",
+                    seguimiento.getId(),
+                    true,
+                    "OK");
             responderJson(intercambio, 200, JsonSeguimientos.serializar(seguimiento));
         }
     }
 
-    private String autenticarPaciente(HttpExchange intercambio) {
+    private AutorizadorSeguimientos.IdentidadPaciente autenticarPaciente(
+            HttpExchange intercambio, Ruta ruta) {
         List<String> cabeceras = intercambio.getRequestHeaders().get("Authorization");
         if (cabeceras == null || cabeceras.size() != 1 || !esBearerValido(cabeceras.get(0))) {
             throw new ErrorHttp(401, "NO_AUTENTICADO", "Se requiere una sesión válida");
@@ -83,9 +116,36 @@ public final class SeguimientosHttpHandler implements HttpHandler {
         }
         AutorizadorSeguimientos.IdentidadPaciente paciente = identidad.orElseThrow();
         if (!paciente.tieneRolPaciente() || paciente.pacienteId() == null || paciente.pacienteId().isBlank()) {
+            registrarAuditoria(
+                    paciente,
+                    ruta.seguimientoId == null
+                            ? "CONSULTAR_SEGUIMIENTOS"
+                            : "CONSULTAR_DETALLE_SEGUIMIENTO",
+                    ruta.seguimientoId == null ? "ENDPOINT" : "SEGUIMIENTO",
+                    ruta.seguimientoId == null ? RUTA : ruta.seguimientoId,
+                    false,
+                    "ACCESO_NO_AUTORIZADO");
             throw new ErrorHttp(403, "PROHIBIDO", "Se requiere el rol PACIENTE");
         }
-        return paciente.pacienteId();
+        return paciente;
+    }
+
+    private void registrarAuditoria(
+            AutorizadorSeguimientos.IdentidadPaciente identidad,
+            String operacion,
+            String tipoRecurso,
+            String recursoId,
+            boolean exito,
+            String motivo) {
+        servicioAuditoria.registrar(
+                identidad.usuarioId(),
+                "",
+                exito,
+                motivo,
+                "API",
+                operacion,
+                tipoRecurso,
+                recursoId);
     }
 
     private static Ruta buscarRuta(String ruta) {

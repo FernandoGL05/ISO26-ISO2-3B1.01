@@ -14,9 +14,19 @@ public final class ServicioHistorialPruebas {
                     .thenComparing(PruebaRealizada::getId);
 
     private final RepositorioHistorialPruebas repositorio;
+    private final ServicioAuditoria servicioAuditoria;
 
-    public ServicioHistorialPruebas(RepositorioHistorialPruebas repositorio) {
-        this.repositorio = Objects.requireNonNull(repositorio, "repositorio no puede ser nulo");
+    public ServicioHistorialPruebas(
+            RepositorioHistorialPruebas repositorio) {
+        this(repositorio, null);
+    }
+
+    public ServicioHistorialPruebas(
+            RepositorioHistorialPruebas repositorio,
+            ServicioAuditoria servicioAuditoria) {
+        this.repositorio = Objects.requireNonNull(
+                repositorio, "repositorio no puede ser nulo");
+        this.servicioAuditoria = servicioAuditoria;
     }
 
     public PruebaRealizada registrarPruebaRealizada(
@@ -38,5 +48,29 @@ public final class ServicioHistorialPruebas {
         return repositorio.buscarPorPacienteId(pacienteId).stream()
                 .sorted(ORDEN_MAS_RECIENTE_PRIMERO)
                 .toList();
+    }
+
+    public List<PruebaRealizada> consultarHistorial(
+            String pacienteId, String usuarioId) {
+        if (usuarioId == null || usuarioId.isBlank()) {
+            throw new IllegalArgumentException(
+                    "usuarioId no puede ser nulo ni estar vacío");
+        }
+
+        ServicioAuditoria auditoria = Objects.requireNonNull(
+                servicioAuditoria,
+                "Servicio de auditoría no configurado");
+
+        List<PruebaRealizada> historial = consultarHistorial(pacienteId);
+        auditoria.registrar(
+                usuarioId,
+                "",
+                true,
+                "OK",
+                "API",
+                "CONSULTAR_HISTORIAL",
+                "HISTORIAL_CLINICO",
+                pacienteId);
+        return historial;
     }
 }

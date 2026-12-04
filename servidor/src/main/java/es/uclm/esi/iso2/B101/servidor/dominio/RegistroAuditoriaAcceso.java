@@ -2,14 +2,32 @@ package es.uclm.esi.iso2.B101.servidor.dominio;
 
 import java.time.Instant;
 
-/**
- * Registro de auditoría de intentos de acceso al sistema (base para RF25).
- */
 public record RegistroAuditoriaAcceso(
         Instant fechaHora,
+        String usuarioId,
         String username,
         boolean exito,
         String motivo,
-        String origen
+        String origen,
+        String operacion,
+        String tipoRecurso,
+        String recursoId
 ) {
+    public RegistroAuditoriaAcceso(
+            Instant fechaHora,
+            String username,
+            boolean exito,
+            String motivo,
+            String origen) {
+        this(
+                fechaHora,
+                "",
+                username,
+                exito,
+                motivo,
+                origen,
+                "INICIAR_SESION",
+                "AUTENTICACION",
+                "");
+    }
 }

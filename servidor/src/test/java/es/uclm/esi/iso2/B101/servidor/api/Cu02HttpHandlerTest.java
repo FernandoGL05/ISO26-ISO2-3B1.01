@@ -10,8 +10,10 @@ import es.uclm.esi.iso2.B101.servidor.dominio.EstadoCita;
 import es.uclm.esi.iso2.B101.servidor.dominio.EstadoSolicitudCita;
 import es.uclm.esi.iso2.B101.servidor.dominio.SolicitudCita;
 import es.uclm.esi.iso2.B101.servidor.dominio.TipoSolicitudCita;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioAuditoriaAccesoMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioCitasMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioSolicitudesCitaMemoria;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioCitas;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -40,16 +42,18 @@ class Cu02HttpHandlerTest {
     private RepositorioCitasMemoria repositorioCitas;
     private RepositorioSolicitudesCitaMemoria repositorioSolicitudes;
     private ServicioCitas servicio;
+    private ServicioAuditoria servicioAuditoria;
 
     @BeforeEach
     void iniciarServidorTemporal() throws IOException {
         repositorioCitas = new RepositorioCitasMemoria();
         repositorioSolicitudes = new RepositorioSolicitudesCitaMemoria();
         servicio = new ServicioCitas(repositorioCitas, repositorioSolicitudes);
+        servicioAuditoria = new ServicioAuditoria(new RepositorioAuditoriaAccesoMemoria());
         AutorizadorCitas autorizador = this::autenticar;
 
         servidor = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        Cu02HttpHandler.registrarEn(servidor, servicio, autorizador);
+        Cu02HttpHandler.registrarEn(servidor, servicio, autorizador, servicioAuditoria);
         servidor.start();
         baseUri = URI.create("http://127.0.0.1:" + servidor.getAddress().getPort());
     }
@@ -75,6 +79,12 @@ class Cu02HttpHandlerTest {
         assertTrue(respuesta.body().contains("\"id\":\"cita-1\""));
         assertTrue(respuesta.body().contains("\"tipoPrueba\":\"Radiografía \\\"X\\\" \\\\ tórax\""));
         assertFalse(respuesta.body().contains("cita-2"));
+        var registro = servicioAuditoria.consultarTodos().get(0);
+        assertEquals("USR-001", registro.usuarioId());
+        assertEquals("CONSULTAR_CITAS", registro.operacion());
+        assertEquals("PACIENTE", registro.tipoRecurso());
+        assertEquals("paciente-1", registro.recursoId());
+        assertTrue(registro.exito());
     }
 
     @Test
@@ -101,6 +111,10 @@ class Cu02HttpHandlerTest {
         assertContentTypeJson(respuesta);
         assertTrue(respuesta.body().contains("solicitud-1"));
         assertFalse(respuesta.body().contains("solicitud-2"));
+        var registro = servicioAuditoria.consultarTodos().get(0);
+        assertEquals("CONSULTAR_SOLICITUDES_CITA", registro.operacion());
+        assertEquals("paciente-1", registro.recursoId());
+        assertTrue(registro.exito());
     }
 
     @Test
@@ -126,6 +140,10 @@ class Cu02HttpHandlerTest {
         assertContentTypeJson(respuesta);
         assertTrue(respuesta.body().contains("\"exito\":true"));
         assertEquals(EstadoCita.CONFIRMADA, cita.getEstado());
+        var registro = servicioAuditoria.consultarTodos().get(0);
+        assertEquals("CONFIRMAR_CITA", registro.operacion());
+        assertEquals("cita-1", registro.recursoId());
+        assertTrue(registro.exito());
     }
 
     @Test
@@ -150,6 +168,10 @@ class Cu02HttpHandlerTest {
         assertEquals(NUEVA_FECHA, solicitud.getNuevaFechaHora());
         assertEquals(fechaOriginal, cita.getFechaHora());
         assertEquals(estadoOriginal, cita.getEstado());
+        var registro = servicioAuditoria.consultarTodos().get(0);
+        assertEquals("SOLICITAR_CAMBIO_FECHA_CITA", registro.operacion());
+        assertEquals("cita-1", registro.recursoId());
+        assertTrue(registro.exito());
     }
 
     @Test
@@ -172,6 +194,10 @@ class Cu02HttpHandlerTest {
         assertEquals(EstadoCita.PROGRAMADA, cita.getEstado());
         assertEquals(fechaOriginal, cita.getFechaHora());
         assertEquals(estadoOriginal, cita.getEstado());
+        var registro = servicioAuditoria.consultarTodos().get(0);
+        assertEquals("SOLICITAR_CANCELACION_CITA", registro.operacion());
+        assertEquals("cita-1", registro.recursoId());
+        assertTrue(registro.exito());
     }
 
     @Test
@@ -193,6 +219,11 @@ class Cu02HttpHandlerTest {
         HttpResponse<String> respuesta = enviar("GET", "/api/citas", TOKEN_OTRO_ROL, null);
 
         assertErrorJson(respuesta, 403, "PROHIBIDO");
+        var registro = servicioAuditoria.consultarTodos().get(0);
+        assertEquals("USR-003", registro.usuarioId());
+        assertEquals("CONSULTAR_CITAS", registro.operacion());
+        assertFalse(registro.exito());
+        assertEquals("ACCESO_NO_AUTORIZADO", registro.motivo());
     }
 
     @Test
@@ -215,6 +246,18 @@ class Cu02HttpHandlerTest {
         assertErrorJson(respuestaCancelacion, 404, "NO_ENCONTRADO");
         assertTrue(repositorioSolicitudes.buscarPorCitaId("cita-ajena").isEmpty());
         assertEquals(EstadoCita.PROGRAMADA, citaAjena.getEstado());
+        var registros = servicioAuditoria.consultarTodos();
+        assertEquals(4, registros.size());
+        assertEquals("CONSULTAR_CITAS", registros.get(0).operacion());
+        assertTrue(registros.get(0).exito());
+        assertEquals("CONFIRMAR_CITA", registros.get(1).operacion());
+        assertFalse(registros.get(1).exito());
+        assertEquals("SOLICITAR_CAMBIO_FECHA_CITA", registros.get(2).operacion());
+        assertFalse(registros.get(2).exito());
+        assertEquals("SOLICITAR_CANCELACION_CITA", registros.get(3).operacion());
+        assertFalse(registros.get(3).exito());
+        assertTrue(registros.stream().skip(1)
+                .allMatch(registro -> "NO_ENCONTRADA_O_NO_AUTORIZADA".equals(registro.motivo())));
     }
 
     @Test
@@ -261,9 +304,12 @@ class Cu02HttpHandlerTest {
 
     private AutorizadorCitas.IdentidadAutorizada autenticarTokenDePrueba(String cabecera) {
         return switch (cabecera) {
-            case TOKEN_PACIENTE_1 -> new AutorizadorCitas.IdentidadAutorizada(true, "paciente-1");
-            case TOKEN_PACIENTE_2 -> new AutorizadorCitas.IdentidadAutorizada(true, "paciente-2");
-            case TOKEN_OTRO_ROL -> new AutorizadorCitas.IdentidadAutorizada(false, null);
+            case TOKEN_PACIENTE_1 -> new AutorizadorCitas.IdentidadAutorizada(
+                    true, "paciente-1", "USR-001");
+            case TOKEN_PACIENTE_2 -> new AutorizadorCitas.IdentidadAutorizada(
+                    true, "paciente-2", "USR-002");
+            case TOKEN_OTRO_ROL -> new AutorizadorCitas.IdentidadAutorizada(
+                    false, null, "USR-003");
             default -> null;
         };
     }

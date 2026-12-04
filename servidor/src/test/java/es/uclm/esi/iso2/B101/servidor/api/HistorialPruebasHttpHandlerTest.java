@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.sun.net.httpserver.HttpServer;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioHistorialPruebasMemoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioHistorialPruebas;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioAuditoriaAccesoMemoria;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -24,24 +26,33 @@ class HistorialPruebasHttpHandlerTest {
     private HttpServer servidor;
     private HttpClient cliente;
     private ServicioHistorialPruebas servicio;
+    private ServicioAuditoria servicioAuditoria;
+
 
     @BeforeEach
     void iniciarServidorTemporal() throws IOException {
-        servicio = new ServicioHistorialPruebas(new RepositorioHistorialPruebasMemoria());
+        servicioAuditoria = new ServicioAuditoria(
+        new RepositorioAuditoriaAccesoMemoria());
+        servicio = new ServicioHistorialPruebas(
+        new RepositorioHistorialPruebasMemoria(), servicioAuditoria);
         AutorizadorHistorialPruebas autorizador = cabecera -> {
             if ("Bearer token-paciente".equals(cabecera)) {
-                return Optional.of(new AutorizadorHistorialPruebas.IdentidadPaciente(true, "paciente-1"));
+                return Optional.of(new AutorizadorHistorialPruebas.IdentidadPaciente(
+                        true, "paciente-1", "USR-001"));
             }
             if ("Bearer token-otro".equals(cabecera)) {
-                return Optional.of(new AutorizadorHistorialPruebas.IdentidadPaciente(true, "paciente-2"));
+                return Optional.of(new AutorizadorHistorialPruebas.IdentidadPaciente(
+                        true, "paciente-2", "USR-002"));
             }
             if ("Bearer token-sin-rol".equals(cabecera)) {
-                return Optional.of(new AutorizadorHistorialPruebas.IdentidadPaciente(false, "usuario-1"));
+                return Optional.of(new AutorizadorHistorialPruebas.IdentidadPaciente(
+                        false, "usuario-1", "USR-003"));
             }
             return Optional.empty();
         };
         servidor = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        HistorialPruebasHttpHandler.registrarEn(servidor, servicio, autorizador);
+        HistorialPruebasHttpHandler.registrarEn(
+                servidor, servicio, autorizador, servicioAuditoria);
         servidor.start();
         cliente = HttpClient.newHttpClient();
     }
@@ -104,6 +115,13 @@ class HistorialPruebasHttpHandlerTest {
 
         assertEquals(403, respuesta.statusCode());
         assertTrue(respuesta.body().contains("\"codigoError\":\"PROHIBIDO\""));
+        var registro = servicioAuditoria.consultarTodos().get(0);
+        assertEquals("USR-003", registro.usuarioId());
+        assertEquals("CONSULTAR_HISTORIAL", registro.operacion());
+        assertEquals("ENDPOINT", registro.tipoRecurso());
+        assertEquals("/api/historial-pruebas", registro.recursoId());
+        assertFalse(registro.exito());
+        assertEquals("ACCESO_NO_AUTORIZADO", registro.motivo());
     }
 
     @Test
@@ -143,5 +161,20 @@ class HistorialPruebasHttpHandlerTest {
 
     private String urlBase() {
         return "http://127.0.0.1:" + servidor.getAddress().getPort();
+    }
+
+    @Test
+    void registraEnAuditoriaAlUsuarioQueConsultaElHistorial() throws Exception {
+        HttpResponse<String> respuesta =
+                enviar("GET", "/api/historial-pruebas", "Bearer token-paciente");
+
+        assertEquals(200, respuesta.statusCode());
+
+        var registros = servicioAuditoria.consultarTodos();
+        assertEquals(1, registros.size());
+        assertEquals("USR-001", registros.get(0).usuarioId());
+        assertEquals("CONSULTAR_HISTORIAL", registros.get(0).operacion());
+        assertEquals("HISTORIAL_CLINICO", registros.get(0).tipoRecurso());
+        assertEquals("paciente-1", registros.get(0).recursoId());
     }
 }

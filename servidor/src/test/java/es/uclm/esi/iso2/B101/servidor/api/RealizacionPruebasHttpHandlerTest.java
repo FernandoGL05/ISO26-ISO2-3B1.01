@@ -9,6 +9,8 @@ import es.uclm.esi.iso2.B101.servidor.dominio.Cita;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioCitasMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioHistorialPruebasMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioIncidenciasMemoria;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioAuditoriaAccesoMemoria;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioRealizacionPruebas;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -35,6 +37,7 @@ class RealizacionPruebasHttpHandlerTest {
     private RepositorioCitasMemoria citas;
     private RepositorioHistorialPruebasMemoria historial;
     private RepositorioIncidenciasMemoria incidencias;
+    private ServicioAuditoria servicioAuditoria;
 
     @BeforeEach
     void iniciarServidorTemporal() throws IOException {
@@ -47,17 +50,23 @@ class RealizacionPruebasHttpHandlerTest {
         incidencias = new RepositorioIncidenciasMemoria();
         ServicioRealizacionPruebas servicio =
                 new ServicioRealizacionPruebas(citas, historial, incidencias);
+        servicioAuditoria = new ServicioAuditoria(
+                new RepositorioAuditoriaAccesoMemoria());
         AutorizadorPrescripcionesDiagnosticas autorizador = cabecera -> switch (cabecera) {
             case "Bearer " + MEDICO_1 -> Optional.of(
-                    new AutorizadorPrescripcionesDiagnosticas.IdentidadMedico(true, "medico-1"));
+                    new AutorizadorPrescripcionesDiagnosticas.IdentidadMedico(
+                            true, "medico-1", "USR-002"));
             case "Bearer " + MEDICO_2 -> Optional.of(
-                    new AutorizadorPrescripcionesDiagnosticas.IdentidadMedico(true, "medico-2"));
+                    new AutorizadorPrescripcionesDiagnosticas.IdentidadMedico(
+                            true, "medico-2", "USR-006"));
             case "Bearer " + SIN_ROL -> Optional.of(
-                    new AutorizadorPrescripcionesDiagnosticas.IdentidadMedico(false, "usuario-1"));
+                    new AutorizadorPrescripcionesDiagnosticas.IdentidadMedico(
+                            false, "usuario-1", "USR-003"));
             default -> Optional.empty();
         };
         servidor = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        RealizacionPruebasHttpHandler.registrarEn(servidor, servicio, autorizador);
+        RealizacionPruebasHttpHandler.registrarEn(
+                servidor, servicio, autorizador, servicioAuditoria);
         servidor.start();
         baseUri = URI.create("http://127.0.0.1:" + servidor.getAddress().getPort());
         cliente = HttpClient.newHttpClient();
@@ -81,6 +90,12 @@ class RealizacionPruebasHttpHandlerTest {
         assertEquals("REALIZADA", citas.buscarPorId("cita-1").orElseThrow().getEstado().name());
         assertEquals(1, historial.buscarPorPacienteId("paciente-1").size());
         assertTrue(respuesta.headers().firstValue("Content-Type").orElse("").startsWith("application/json"));
+        var registro = servicioAuditoria.consultarTodos().get(0);
+        assertEquals("USR-002", registro.usuarioId());
+        assertEquals("REGISTRAR_REALIZACION_PRUEBA", registro.operacion());
+        assertEquals("CITA", registro.tipoRecurso());
+        assertEquals("cita-1", registro.recursoId());
+        assertTrue(registro.exito());
     }
 
     @Test
@@ -97,14 +112,31 @@ class RealizacionPruebasHttpHandlerTest {
         assertTrue(respuesta.body().contains("\"asunto\":\"Incidencia durante realización de prueba\""));
         assertEquals(1, incidencias.buscarPorPacienteId("paciente-1").size());
         assertTrue(historial.buscarPorCitaId("cita-1").isEmpty());
+        var registro = servicioAuditoria.consultarTodos().get(0);
+        assertEquals("USR-002", registro.usuarioId());
+        assertEquals("REGISTRAR_INCIDENCIA_REALIZACION", registro.operacion());
+        assertEquals("CITA", registro.tipoRecurso());
+        assertEquals("cita-1", registro.recursoId());
+        assertTrue(registro.exito());
     }
 
     @Test
     void exigeAutenticacionMedicaYAccesoSobreLaCitaAsignada() throws Exception {
         assertEquals(401, enviar("POST", RUTA, null, "{}").statusCode());
         assertEquals(403, enviar("POST", RUTA, SIN_ROL, "{}").statusCode());
+        var rechazoRol = servicioAuditoria.consultarTodos().get(0);
+        assertEquals("USR-003", rechazoRol.usuarioId());
+        assertEquals("REGISTRAR_RESULTADO_REALIZACION", rechazoRol.operacion());
+        assertFalse(rechazoRol.exito());
+        assertEquals("ROL_MEDICO_REQUERIDO", rechazoRol.motivo());
         assertEquals(404, enviar(
                 "POST", RUTA, MEDICO_1, "{\"citaId\":\"cita-2\",\"resultado\":\"REALIZADA\"}").statusCode());
+        var rechazoCitaAjena = servicioAuditoria.consultarTodos().get(1);
+        assertEquals("USR-002", rechazoCitaAjena.usuarioId());
+        assertEquals("REGISTRAR_REALIZACION_PRUEBA", rechazoCitaAjena.operacion());
+        assertEquals("cita-2", rechazoCitaAjena.recursoId());
+        assertFalse(rechazoCitaAjena.exito());
+        assertEquals("NO_ENCONTRADA_O_NO_AUTORIZADA", rechazoCitaAjena.motivo());
         assertEquals(404, enviar(
                 "POST", RUTA, MEDICO_1, "{\"citaId\":\"desconocida\",\"resultado\":\"REALIZADA\"}").statusCode());
         assertEquals(405, enviar("GET", RUTA, MEDICO_1, null).statusCode());
