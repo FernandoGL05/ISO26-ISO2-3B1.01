@@ -1,0 +1,18 @@
+<!-- servidor/pom.xml -->
+<project>
+<modelVersion>4.0.0</modelVersion>
+<parent>
+<groupId>es.uclm.esi.iso2.B101</groupId>
+<artifactId>radiodiagnostico</artifactId>
+<version>0.1.0</version>
+</parent>
+<artifactId>servidor</artifactId>
+<version>1.1.0</version>
+<dependencies>
+<dependency>
+<groupId>org.junit.jupiter</groupId>
+<artifactId>junit-jupiter</artifactId>
+<scope>test</scope>
+</dependency>
+</dependencies>
+</project>
