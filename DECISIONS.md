@@ -154,3 +154,54 @@ Prompt resumido de la conversación:
 - **Persistencia y límites:** almacenamiento en memoria; los registros se pierden al reiniciar el servidor.
 - **Motivo:** poder investigar quién accedió o intentó acceder a un recurso y qué operación realizó, evitando guardar información clínica innecesaria.
 - **Validación:** la usuaria confirmó `BUILD SUCCESS` para `mvn -pl servidor -am test` el 01/12/2026 tras instrumentar los accesos clínicos, la autenticación, la gestión de roles y la consulta de auditoría.
+
+ ## D-026 · Concreción del plan de gestión de la calidad
+
+- **Fecha:** 04/12/2026.
+- **Iteración:** IT7 — Construcción.
+- **Issue:** #49.
+- **Contexto:** el Trabajo Teórico 1 establece ocho características de calidad basadas en la ISO/IEC 25010. Tras las observaciones de la profesora, se identifica la necesidad de concretar las características prioritarias, sus requisitos medibles, los mecanismos objetivos de verificación y su impacto en la planificación.
+
+- **Decisión:** priorizar las siguientes características y subcaracterísticas de calidad:
+
+  - Seguridad — Confidencialidad.
+  - Fiabilidad — Tolerancia a fallos.
+  - Mantenibilidad — Testabilidad.
+
+  Se definen los siguientes requisitos no funcionales de calidad:
+
+  - RNF-CAL-01: el 100 % de las operaciones protegidas debe validar los permisos correspondientes.
+  - RNF-CAL-02: el 100 % de los cuatro escenarios de fallo de comunicación y recuperación definidos en el plan debe resolverse correctamente.
+  - RNF-CAL-03: alcanzar una cobertura de líneas mínima del 75 % por módulo, con cero fallos y errores en las pruebas automatizadas.
+
+- **Alternativas:** mantener las ocho características con una descripción general o seleccionar características prioritarias con requisitos específicos, medibles y verificables.
+
+- **Motivo:** concentrar los esfuerzos en aspectos relevantes para un sistema sanitario, facilitar la comprobación objetiva de los requisitos y aprovechar las herramientas de calidad existentes en el proyecto.
+
+- **Herramientas:** JUnit 6, Maven Surefire, JaCoCo, Maven Site y GitHub Actions. Se complementan mediante la revisión por pares y el seguimiento de tareas en GitHub Issues.
+
+- **Impacto en la planificación:**
+  - IT7: verificar la autorización de CU03, CU04, CU12 y CU13.
+  - IT7: verificar los escenarios de fallo de comunicación y recuperación de CU03 y CU04.
+  - IT7 y siguientes: comprobar la cobertura de los módulos modificados.
+  - IT8: verificar la autorización de CU05 y CU06.
+  - IT10: realizar la verificación global de los requisitos de calidad, las pruebas de regresión y los informes definitivos.
+
+- **Consecuencias:** actualización de la página de Gestión de la calidad de la Wiki, incorporación de tareas de verificación a la planificación y publicación de los resultados en la página de Informes de pruebas.
+
+- **Estado:** actualización documental realizada. Pendiente de ratificación por el equipo, incorporación de las tareas a la planificación y ejecución de las comprobaciones correspondientes.
+
+- **Evidencias:**
+  - Issue #49.
+  - Trabajo Teórico 1, apartado de Gestión de la calidad.
+  - Observaciones de la profesora.
+  - [Página de Gestión de la calidad](https://github.com/FernandoGL05/ISO26-ISO2-3B1.01/wiki/Gesti%C3%B3n-de-la-calidad).
+  - [Configuración Maven y JaCoCo](https://github.com/FernandoGL05/ISO26-ISO2-3B1.01/blob/develop/pom.xml).
+
+### Uso de IA
+
+Se ha utilizado ChatGPT como apoyo para revisar el apartado de calidad del Trabajo Teórico 1, interpretar las indicaciones de la profesora, definir requisitos medibles y redactar la actualización de la Wiki y el registro de esta decisión.
+
+El responsable de la tarea ha revisado el contenido, actualizado la Wiki y comprobado su correcta visualización.
+
+La utilización de IA no sustituye la aprobación de las decisiones por parte del equipo ni la ejecución de las pruebas necesarias para verificar los requisitos de calidad. 
