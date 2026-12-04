@@ -205,3 +205,48 @@ Se ha utilizado ChatGPT como apoyo para revisar el apartado de calidad del Traba
 El responsable de la tarea ha revisado el contenido, actualizado la Wiki y comprobado su correcta visualización.
 
 La utilización de IA no sustituye la aprobación de las decisiones por parte del equipo ni la ejecución de las pruebas necesarias para verificar los requisitos de calidad. 
+
+## Qué hace
+
+Registra la decisión D-028 relativa a la definición del plan y estrategia de pruebas del proyecto de radiodiagnóstico.
+
+Se establece un procedimiento común para todos los integrantes del equipo que incluye:
+
+- Clases de equivalencia, valores límite y conjetura de errores.
+- Estrategias de combinación Each Use, Pairwise y todas las combinaciones.
+- Técnicas de pruebas de caja blanca.
+- Plantillas comunes de diseño de casos de prueba.
+- Implementación de pruebas mediante JUnit 6.
+- Criterios de aceptación y cobertura mínima del 75 % por módulo.
+- Generación de informes Surefire y JaCoCo.
+
+## Uso de IA
+
+### Qué hizo la IA
+
+Se utilizó ChatGPT como apoyo para revisar las indicaciones de la profesora, analizar la configuración de pruebas del proyecto y redactar la estrategia, las plantillas y la decisión D-028.
+
+### Qué he revisado personalmente
+
+- Adecuación de la estrategia a las indicaciones de la profesora.
+- Técnicas de diseño de pruebas.
+- Criterios de aceptación.
+- Relación con los requisitos de gestión de calidad.
+- Contenido y visualización de la página de la Wiki.
+
+## Trazabilidad
+
+- Refs #52.
+- Decisión D-028 — Estrategia de pruebas.
+- Decisión D-026 — Gestión de calidad.
+- Issue #49 — Gestión de calidad.
+- Iteración IT7 — Construcción.
+- [Plan y estrategia de pruebas](https://github.com/FernandoGL05/ISO26-ISO2-3B1.01/wiki/Plan-y-estrategia-de-pruebas).
+
+## Verificación
+
+Cambio exclusivamente documental. No modifica código Java, pruebas automatizadas, configuración Maven ni versiones de los módulos.
+
+Pendiente de revisión y aprobación por otro integrante del equipo y de las comprobaciones de integración continua.
+
+La aplicación efectiva de la estrategia y la ejecución de las pruebas se realizarán mediante las tareas correspondientes a cada caso de uso.
