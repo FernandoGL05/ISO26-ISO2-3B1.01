@@ -94,13 +94,13 @@ public class Usuario {
     }
 
     public void asignarRolConfigurado(String rolId) {
-        String id = Objects.requireNonNull(
+        String idRol = Objects.requireNonNull(
                 rolId, "El id del rol no puede ser nulo").trim();
 
-        if (id.isEmpty()) {
+        if (idRol.isEmpty()) {
             throw new IllegalArgumentException("El id del rol no puede estar vacío");
         }
 
-        this.rolConfiguradoId = id;
+        this.rolConfiguradoId = idRol;
     }
 }

@@ -51,6 +51,7 @@ Los endpoints protegidos requieren `Authorization: Bearer <token>`. Los endpoint
 | CU10 | Consultar huecos disponibles para un tipo de prueba en un intervalo de un único día. | `GET /api/agendas/disponibilidad?tipoPrueba=…&desde=…&hasta=…&duracionMinutos=…` | Médico autenticado. |
 | CU11 | Crear informes; el paciente consulta los suyos y el médico los que ha creado; adjuntar o descargar una imagen opcional. | `POST /api/informes-prueba`, `GET /api/informes-prueba`, `GET /api/informes-prueba/medico`, `GET /api/informes-prueba/{id}`, `POST /api/informes-prueba/{id}/imagen`, `GET /api/informes-prueba/{id}/imagen` | Médico asignado a la cita para crear o adjuntar; paciente propietario o médico autor para consultar/descargar. |
 | CU12 | Registrar una prueba como realizada o registrar una incidencia de realización. | `POST /api/realizaciones-prueba` | Médico asignado a la cita. |
+| CU15 | Dar de alta, consultar, modificar y dar de baja pacientes. La baja es lógica para conservar el historial. | `GET, POST /api/pacientes`, `GET, PUT, DELETE /api/pacientes/{id}` | Admisión. |
 
 ### Sesiones, identidades clínicas y repositorios compartidos
 
@@ -68,6 +69,8 @@ La fábrica comparte repositorios donde un flujo necesita reflejarse en otro cas
 - CU12 → CU05: la incidencia de realización aparece en las incidencias del paciente.
 
 Los repositorios son independientes en memoria y se pierden al detener el proceso.
+
+CU15 mantiene los datos demográficos del paciente en un repositorio propio; dar de baja marca el registro como inactivo, sin borrar datos ni reutilizar su DNI. La gestión del perfil no crea ni modifica credenciales de acceso.
 
 ## Seguridad implementada y respuestas HTTP
 
