@@ -205,3 +205,36 @@ Se ha utilizado ChatGPT como apoyo para revisar el apartado de calidad del Traba
 El responsable de la tarea ha revisado el contenido, actualizado la Wiki y comprobado su correcta visualización.
 
 La utilización de IA no sustituye la aprobación de las decisiones por parte del equipo ni la ejecución de las pruebas necesarias para verificar los requisitos de calidad. 
+
+## D-028 · Definición del plan y estrategia de pruebas
+
+- **Fecha:** 04/12/2026.
+- **Iteración:** IT7 — Construcción.
+- **Issue:** #52.
+- **Contexto:** el proyecto dispone de pruebas automatizadas, pero necesita una estrategia común conforme a las indicaciones de la profesora.
+- **Decisión:** establecer un procedimiento común de diseño, implementación, ejecución y documentación de pruebas basado en:
+  - Clases de equivalencia.
+  - Análisis de valores límite.
+  - Conjetura de errores.
+  - Each Use, Pairwise y todas las combinaciones.
+  - Cobertura de decisiones, condiciones y MC/DC.
+  - Tablas de casos de prueba.
+  - Pruebas automatizadas con JUnit 6.
+  - Informes Surefire y JaCoCo.
+- **Alternativas:** mantener las pruebas existentes sin una estrategia común o establecer un procedimiento sistemático y trazable.
+- **Motivo:** verificar los requisitos, detectar defectos y establecer criterios objetivos de aceptación.
+- **Criterios de aceptación:** cobertura mínima de líneas del 75 % por módulo, cero fallos y errores, trazabilidad, revisión humana y CI correcto.
+- **Consecuencias:** cada responsable aplicará la estrategia a sus casos de uso. Los tests existentes se revisarán y documentarán retrospectivamente.
+- **Impacto en la planificación:** aplicación prioritaria en IT7, continuación en las siguientes iteraciones y verificación global en IT10.
+- **Estado:** propuesta documental pendiente de ratificación por el equipo.
+- **Evidencias:**
+  - Issue #52.
+  - Decisión D-026.
+  - Material docente T4 y S.04.02.
+  - [Plan y estrategia de pruebas](https://github.com/FernandoGL05/ISO26-ISO2-3B1.01/wiki/Plan-y-estrategia-de-pruebas).
+
+### Uso de IA
+
+Se ha utilizado ChatGPT como apoyo para revisar las indicaciones de la profesora, analizar la configuración de pruebas y redactar la estrategia y las plantillas comunes.
+
+El responsable ha revisado el contenido. El uso de IA no sustituye la revisión humana ni la ejecución efectiva de las pruebas.
