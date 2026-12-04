@@ -73,7 +73,7 @@ En el `pom.xml` padre se corrigió un salto de línea erróneo en la propiedad `
 
 El estado documentado de la rama es de **298 pruebas superadas**: 249 en el módulo servidor y 49 en el módulo cliente. `mvn clean verify` y las comprobaciones configuradas de JaCoCo finalizaron correctamente; no se indica un porcentaje de cobertura.
 
-Además de las pruebas unitarias de CU01, existen pruebas de integración HTTP para autenticación, permisos de casos de uso, sesiones, fixtures y flujos compartidos. Entre ellas están `AplicacionServidorE2EIntegracionTest`, `SeguridadBasicaServidorIntegracionTest`, `DatosDemostracionIntegracionTest`, `AutenticacionCasosUsoIntegracionTest`, `AutenticacionCasosUsoPacienteIntegracionTest`, `AutenticacionNotificacionesHistorialIncidenciasIntegracionTest`, `AutenticacionPrescripcionesAgendasIntegracionTest` y `AutenticacionInformesRealizacionIntegracionTest`.
+Además de las pruebas unitarias de CU01, existen pruebas de integración HTTP para autenticación, permisos de casos de uso, sesiones, fixtures y flujos compartidos. Entre ellas están `SeguridadBasicaServidorIntegracionTest`, `DatosDemostracionIntegracionTest`, `AutenticacionCasosUsoIntegracionTest`, `AutenticacionCasosUsoPacienteIntegracionTest`, `AutenticacionNotificacionesHistorialIncidenciasIntegracionTest`, `AutenticacionPrescripcionesAgendasIntegracionTest` y `AutenticacionInformesRealizacionIntegracionTest`.
 
 El estado del proyecto también recoge un arranque manual del servidor y el cliente y comprobaciones manuales de login local, consulta de sesión, logout y SSO simulado. No implica que se hayan ejercitado manualmente todas las rutas o combinaciones posibles.
 
