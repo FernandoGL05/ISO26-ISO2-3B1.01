@@ -27,6 +27,7 @@ import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioSeguimientosMemori
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioSesionesMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioSolicitudesCitaMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioUsuariosMemoria;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioPacientesMemoria;
 import es.uclm.esi.iso2.B101.servidor.seguridad.AutenticadorSesion;
 import es.uclm.esi.iso2.B101.servidor.seguridad.GeneradorTokens;
 import es.uclm.esi.iso2.B101.servidor.seguridad.GestorContrasenas;
@@ -49,6 +50,7 @@ import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioRolesMemoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAutorizacionPermisos;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionRoles;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionPacientes;
 
 /**
  * Punto de entrada del servidor de Radiodiagnostico del SESCAM.
@@ -287,6 +289,15 @@ public class AplicacionServidor {
                         servicioGestionRoles,
                         autenticadorSesion,
                         servicioAutorizacionPermisos,
+                        servicioAuditoria);
+
+                ServicioGestionPacientes servicioGestionPacientes =
+                        new ServicioGestionPacientes(
+                                new RepositorioPacientesMemoria(),
+                                relojAutenticacion);
+                servidor.registrarGestionPacientes(
+                        servicioGestionPacientes,
+                        autenticadorSesion,
                         servicioAuditoria);
 
                 servidor.registrarAuditoria(
