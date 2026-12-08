@@ -243,7 +243,7 @@ El responsable ha revisado el contenido. El uso de IA no sustituye la revisión 
 
 ## D-031 · Configuración de horarios operativos (CU22 / RF22)
 
-- **Contexto:** Tras el reinicio a la línea base de `develop`, se implementa de forma aislada en su propia rama y Pull Request el caso de uso **CU22 (Configurar horarios)** para el actor **Administrador**, siguiendo la plantilla común `agente.md` y el versionado SemVer 2.0.0 (`0.2.0-SNAPSHOT` / `1.2.0-SNAPSHOT` al añadir funcionalidad retrocompatible).
+- **Contexto:** Tras el reinicio a la línea base de `develop`, se implementa de forma aislada en su propia rama y Pull Request el caso de uso **CU22 (Configurar horarios)** para el actor **Administrador**, siguiendo la plantilla común `agente.md` y el versionado de módulos de la guía (`1.1.0 → 1.2.0` en `servidor` y `cliente`, manteniendo `0.1.0` en `pom.xml` raíz y `<parent>`).
 - **Decisión:**
   1. Modelar `HorarioOperativo` y `TipoRecursoHorario` (`SALA`, `EQUIPO`, `MEDICO`) con validación de franja (`horaInicio < horaFin`) y duración de hueco en `[1, 1440]`.
   2. Proteger concurrencia mediante `ConcurrentHashMap` con copias defensivas en `RepositorioHorariosMemoria` y sincronización en `ServicioHorarios` para evitar altas o reactivaciones simultáneas con id duplicado o solapamiento horario (`409`).
