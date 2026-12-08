@@ -164,4 +164,4 @@ Criterio: cada decisión toma los valores verdadero y falso. En las decisiones c
 
 | Fecha | Commit base | Casos | Resultado |
 | --- | --- | --- | --- |
-| 08/12/2026 | develop `26cae72` | CP-CU18-01 a CP-CU18-46 | Superados 46/46 (pendiente de confirmar con `mvn -B clean verify` y JaCoCo en el CI) |
+| 08/12/2026 | develop `26cae72` | CP-CU18-01 a CP-CU18-46 | Superados 46/46. `mvn -B clean verify` en local: servidor 395 y cliente 69 tests sin fallos; JaCoCo: «All coverage checks have been met» en los dos módulos. BUILD SUCCESS |
