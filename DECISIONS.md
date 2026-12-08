@@ -241,11 +241,11 @@ El responsable ha revisado el contenido. El uso de IA no sustituye la revisión 
 
 ## D-030 · Configuración de protocolos clínicos y técnicos (CU21)
 - **Fecha:** 08/12/2026 · **Responsable:** Javier Herreros Pinilla
-- **Contexto:** el actor Administrador necesita configurar protocolos clínicos y técnicos asociados a tipos de prueba (`RF21`/`CU21`) siguiendo la plantilla `agente.md`, integrado con la autenticación común (`CU01`) y la auditoría (`CU25`), con versionado SemVer 2.0.0 (`0.2.0-SNAPSHOT` / `1.2.0-SNAPSHOT`) y PR independiente.
+- **Contexto:** el actor Administrador necesita configurar protocolos clínicos y técnicos asociados a tipos de prueba (`RF21`/`CU21`) siguiendo la plantilla `agente.md`, integrado con la autenticación común (`CU01`) y la auditoría (`CU25`), con versionado de módulos `1.1.0 → 1.2.0` en `servidor` y `cliente` (manteniendo `0.1.0` en `pom.xml` raíz y `<parent>`) y PR independiente.
 - **Decisión:** implementar `Protocolo` con versionado incremental al actualizar, `RepositorioProtocolos` en memoria, `ServicioProtocolos` sincronizado con predicado inyectable `existeTipoPrueba`, `ProtocolosHttpHandler` (`/api/protocolos`) protegido con `AutorizadorProtocolos.porSesion(AutenticadorSesion)` para `Rol.ADMINISTRADOR` y conectado a `ServicioAuditoria`, y `ClienteProtocolosHttp` (`AutoCloseable`) en `cliente.cu21`, registrado en `ServidorHTTP` y `AplicacionServidor`.
 - **Alternativas:** acoplar directamente `ServicioProtocolos` a `RepositorioTiposPrueba` dentro de la misma PR.
 - **Motivo:** permitir la integración independiente de `CU21` respecto a `CU20` respetando `agente.md` y la arquitectura existente (`D-004`, `D-005`, `D-006`, `D-025`, `D-028`).
-- **Consecuencias:** incremento MINOR SemVer 2.0.0 a `0.2.0-SNAPSHOT` (`radiodiagnostico`) y `1.2.0-SNAPSHOT` (`servidor` y `cliente`); almacenamiento volátil en memoria.
+- **Consecuencias:** incremento de versión de módulos `1.1.0 → 1.2.0` en `servidor` y `cliente` (manteniendo `0.1.0` en `pom.xml` raíz y `<parent>`); almacenamiento volátil en memoria.
 
 ### Uso de IA
 Se ha utilizado un agente de IA siguiendo la plantilla `agente.md` para implementar, integrar y probar el caso de uso CU21 en una rama y PR independiente.
