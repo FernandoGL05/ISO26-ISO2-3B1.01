@@ -250,3 +250,24 @@ El responsable ha revisado el contenido. El uso de IA no sustituye la revisión 
 ### Uso de IA
 Se ha utilizado un agente de IA siguiendo la plantilla `agente.md` para implementar, integrar y probar el caso de uso CU20 en una rama y PR independiente.
 
+## D-030 · Activación obligatoria del umbral de cobertura de JaCoCo
+
+- **Fecha:** 08/12/2026.
+- **Responsable:** Fernando Gallego López.
+- **Iteración:** IT7 — Construcción.
+- **Issue:** #86.
+- **Contexto:** la profesora solicita que el CI falle cuando no se alcance el mínimo del 75 % de cobertura de líneas por módulo.
+- **Decisión:** modificar haltOnFailure de false a true en la configuración de JaCoCo del pom.xml raíz, manteniendo el umbral mínimo en 0.75 y el contador LINE.
+- **Alternativas:** mantener la comprobación como advertencia o establecerla como requisito obligatorio.
+- **Motivo:** garantizar el cumplimiento del requisito RNF-CAL-03 e impedir la integración de cambios que incumplan el umbral de cobertura.
+- **Consecuencias:** Maven y GitHub Actions deberán fallar cuando un módulo no alcance la cobertura mínima exigida.
+- **Versionado:** cambio de configuración que no modifica las versiones de los módulos.
+- **Validación prevista:** ejecutar mvn -B clean verify y comprobar los resultados de ambos módulos y del CI.
+- **Trazabilidad:** D-026, D-028, issue #76 e issue #86.
+- - **Validación realizada:** ejecución de mvn -B clean verify el 08/12/2026 sobre la rama chore/jacoco-cobertura-obligatoria. BUILD SUCCESS, 501 pruebas superadas (428 del servidor y 73 del cliente), cero fallos, errores y pruebas omitidas. Ambos módulos superan el control obligatorio de cobertura de líneas del 75 %.
+- **Estado:** implementado y verificado localmente. Pendiente de revisión, CI y fusión mediante Pull Request.
+
+### Uso de IA
+
+Se ha utilizado ChatGPT como apoyo para revisar la configuración existente de JaCoCo, preparar la modificación y documentar la decisión. El responsable revisará el cambio y comprobará los resultados reales de Maven.
+
