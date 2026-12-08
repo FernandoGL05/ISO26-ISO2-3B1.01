@@ -206,6 +206,40 @@ El responsable de la tarea ha revisado el contenido, actualizado la Wiki y compr
 
 La utilización de IA no sustituye la aprobación de las decisiones por parte del equipo ni la ejecución de las pruebas necesarias para verificar los requisitos de calidad. 
 
+## D-027 · Replanificación hasta el 14/12 y política de versiones y releases
+
+- **Fecha:** 08/12/2026.
+- **Iteración:** cierre de IT2 y planificación de IT3 a IT10.
+- **Contexto:** la profesora indicó que no se estaba siguiendo el PUD (se integraron casos de uso de IT5 a IT8 antes que los de IT1 a IT4), que faltaba replanificar con fechas, fin real, versión y horas, que la versión de los módulos debía subir en cada iteración y que, tras la release v0.1.0, develop debía pasar a 0.2.0-SNAPSHOT mediante una rama `chore/`.
+
+- **Decisión 1 · Orden y fechas.** Los casos de uso pendientes se integran en el orden de iteraciones del plan. Las fechas previstas originales se conservan como histórico; las nuevas son:
+
+  | Iteración | Casos de uso pendientes | Fin previsto (nuevo) | Versión al cerrar (cliente y servidor) | Release |
+  | --- | --- | --- | --- | --- |
+  | IT2 | CU15, CU20 | 07/12 (fin real 08/12) | 1.2.0 | — |
+  | IT3 | CU22, CU23, CU17 | 09/12 | 1.3.0 | — |
+  | IT4 | CU16 | 09/12 | 1.4.0 | — |
+  | IT5 | CU10, CU21 | 10/12 | 1.5.0 | — |
+  | IT6 | CU26 | 10/12 | 1.6.0 | v0.2.0 |
+  | IT9 | CU14, CU19, CU27 | 11/12 | 1.7.0 | — |
+  | IT10 | Pruebas, correcciones y documentación | 14/12 | 1.7.x | v1.0.0 |
+
+  Los casos de uso ya integrados fuera de orden (CU01–CU09, CU11–CU13, CU18, CU24 y CU25) se documentan con su fecha real de integración, sin modificarla.
+
+- **Decisión 2 · Versión de los módulos.** Cliente y servidor se versionan juntos y con el mismo número, porque se integran y prueban como un único incremento. El PR que cierra cada iteración sube el número intermedio (1.2.0 → 1.3.0). Las correcciones posteriores suben el último número (1.3.0 → 1.3.1). Las iteraciones anteriores a la release v0.1.0 no incrementaron la versión y quedan registradas con su versión real, 1.0.0-SNAPSHOT.
+
+- **Decisión 3 · Releases.** Solo se publican releases en `main` en los hitos de entrega: v0.1.0 (04/12, línea base), v0.2.0 (10/12, funcionalidades integradas) y v1.0.0 (14/12, entrega). Cada release sigue el procedimiento indicado por la profesora: rama `release/X.Y.Z`, PR a `main`, etiqueta `vX.Y.Z`, Release en GitHub, PR de vuelta a `develop` y rama `chore/version-<siguiente>-SNAPSHOT` con su PR.
+
+- **Decisión 4 · Pruebas por caso de uso.** Los casos de uso pendientes no se consideran terminados sin su diseño de pruebas y sus pruebas parametrizadas (D-028). Los ya integrados se documentan a posteriori, en paralelo, por su responsable.
+
+- **Alternativas:** publicar una release por cada iteración o versionar cliente y servidor por separado.
+- **Motivo:** cumplir las indicaciones de la profesora (releases solo en hitos, versión del módulo por iteración), mantener la trazabilidad entre iteración, versión y PR, y reducir el trabajo de integración en el tiempo disponible.
+- **Consecuencias:** actualización de la tabla de iteraciones de la página Planificación de la wiki (inicio, fin previsto, fin real, versión, release y horas reales), de la guía de versionado del equipo y de los títulos de los issues con la versión correspondiente.
+- **Evidencias:** release v0.1.0; PR #59 (cierre de IT2, versión 1.2.0); PR #87 (develop a 0.2.0-SNAPSHOT); acta de la reunión correspondiente.
+
+### Uso de IA
+Se utilizó Claude para analizar las indicaciones de la profesora y el estado del repositorio y para proponer la replanificación y la política de versiones. El equipo revisó y aprobó el contenido; la decisión no sustituye la aprobación del equipo.
+
 ## D-028 · Definición del plan y estrategia de pruebas
 
 - **Fecha:** 04/12/2026.
