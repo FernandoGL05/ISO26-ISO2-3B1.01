@@ -27,6 +27,7 @@ import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioRespuestasEncuesta
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioSeguimientosMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioSesionesMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioSolicitudesCitaMemoria;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioTiposPruebaMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioUsuariosMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioPacientesMemoria;
 import es.uclm.esi.iso2.B101.servidor.seguridad.AutenticadorSesion;
@@ -53,6 +54,7 @@ import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionRoles;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionPacientes;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioProtocolos;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioTiposPrueba;
 
 /**
  * Punto de entrada del servidor de Radiodiagnostico del SESCAM.
@@ -327,6 +329,15 @@ public class AplicacionServidor {
                 servicioListaEspera,
                 servicioAsignacion,
                 AutorizadorListaEspera.porSesion(autenticadorSesion),
+                servicioAuditoria);
+
+        RepositorioTiposPruebaMemoria repositorioTiposPrueba =
+                new RepositorioTiposPruebaMemoria();
+        ServicioTiposPrueba servicioTiposPrueba =
+                new ServicioTiposPrueba(repositorioTiposPrueba);
+        servidor.registrarTiposPrueba(
+                servicioTiposPrueba,
+                AutorizadorTiposPrueba.porSesion(autenticadorSesion),
                 servicioAuditoria);
 
         RepositorioProtocolosMemoria repositorioProtocolos =

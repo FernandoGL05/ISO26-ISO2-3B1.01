@@ -16,7 +16,7 @@ CU21 permite al administrador del sistema crear, consultar, versionar al editar 
 
 - **Reutilización:** `AutenticadorSesion` (`CU01`) mediante `AutorizadorProtocolos`, `ServicioAuditoria` (`CU25`) y fábrica `AplicacionServidor`/`ServidorHTTP`.
 - **Validaciones:** campos textuales obligatorios, unicidad de `codigo` (insensible a mayúsculas/minúsculas) protegida con sincronización ante peticiones concurrentes, versionado `>= 1` y verificación de `tipoPruebaId` mediante predicado inyectable `existeTipoPrueba`.
-- **Versionado (guía del grupo):** incremento de los módulos `servidor` y `cliente` de `1.1.0` a `1.2.0`, manteniendo `0.1.0` en `pom.xml` raíz y `<parent>`.
+- **Versionado (guía del grupo):** incremento de los módulos `servidor` y `cliente` de `1.2.0` a `1.3.0`, manteniendo `0.1.0` en `pom.xml` raíz y `<parent>`.
 
 ## Limitaciones e integraciones pendientes
 

@@ -35,6 +35,7 @@ import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionRoles;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionPacientes;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioProtocolos;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioTiposPrueba;
 
 /**
  * Servidor HTTP de la aplicacion de radiodiagnostico.
@@ -259,6 +260,13 @@ public class ServidorHTTP {
             ServicioAuditoria servicioAuditoria) {
         PacientesHttpHandler.registrarEn(
                 server, servicio, autenticadorSesion, servicioAuditoria);
+    }
+
+    public void registrarTiposPrueba(
+            ServicioTiposPrueba servicio,
+            AutorizadorTiposPrueba autorizador,
+            ServicioAuditoria servicioAuditoria) {
+        TiposPruebaHttpHandler.registrarEn(server, servicio, autorizador, servicioAuditoria);
     }
 
     public void registrarProtocolos(
