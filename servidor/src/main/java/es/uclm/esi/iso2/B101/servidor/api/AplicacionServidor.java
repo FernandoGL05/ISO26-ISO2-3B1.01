@@ -22,6 +22,7 @@ import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioNecesidadesCitaSeg
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioNotificacionesMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioPrescripcionesDiagnosticasMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioPrescripcionesSeguimientoMemoria;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioProtocolosMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioRespuestasEncuestasMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioSeguimientosMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioSesionesMemoria;
@@ -51,6 +52,7 @@ import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAutorizacionPermisos;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionRoles;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionPacientes;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioProtocolos;
 
 /**
  * Punto de entrada del servidor de Radiodiagnostico del SESCAM.
@@ -325,6 +327,15 @@ public class AplicacionServidor {
                 servicioListaEspera,
                 servicioAsignacion,
                 AutorizadorListaEspera.porSesion(autenticadorSesion),
+                servicioAuditoria);
+
+        RepositorioProtocolosMemoria repositorioProtocolos =
+                new RepositorioProtocolosMemoria();
+        ServicioProtocolos servicioProtocolos =
+                new ServicioProtocolos(repositorioProtocolos);
+        servidor.registrarProtocolos(
+                servicioProtocolos,
+                AutorizadorProtocolos.porSesion(autenticadorSesion),
                 servicioAuditoria);
 
         return servidor;
