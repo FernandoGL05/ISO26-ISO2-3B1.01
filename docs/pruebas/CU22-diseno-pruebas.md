@@ -77,8 +77,8 @@ Los valores **no válidos** (`CP-CU22-07` a `CP-CU22-23`) se prueban **de uno en
 ## e. Ejecución
 
 - **Fecha:** 2026-12-08
-- **Rama / Commit verificado:** `feature/CU22-configurar-horarios` (sobre `ed5a359`)
+- **Rama / Commit verificado:** `feature/CU22-configurar-horarios` (sincronizada con `origin/develop` `9d89126`)
 - **Comando:** `mvn -B clean verify`
 - **Resultado:** `BUILD SUCCESS`
-  - `servidor` (`1.2.0`): `Tests run: 379, Failures: 0, Errors: 0, Skipped: 0` (`23` casos parametrizados en `CU22HorariosParametrizadaTest`); JaCoCo (`193` clases): `All coverage checks have been met.`
-  - `cliente` (`1.2.0`): `Tests run: 71, Failures: 0, Errors: 0, Skipped: 0`; JaCoCo (`44` clases): `All coverage checks have been met.`
+  - `servidor` (`1.3.0`): `Tests run: 458, Failures: 0, Errors: 0, Skipped: 0` (`23` casos parametrizados en `CU22HorariosParametrizadaTest`); JaCoCo (`202` clases): `All coverage checks have been met.`
+  - `cliente` (`1.3.0`): `Tests run: 75, Failures: 0, Errors: 0, Skipped: 0`; JaCoCo (`46` clases): `All coverage checks have been met.`

@@ -239,15 +239,26 @@ Se ha utilizado ChatGPT como apoyo para revisar las indicaciones de la profesora
 
 El responsable ha revisado el contenido. El uso de IA no sustituye la revisión humana ni la ejecución efectiva de las pruebas.
 
+## D-029 · Configuración del catálogo de tipos de prueba (CU20)
+- **Fecha:** 08/12/2026 · **Responsable:** Javier Herreros Pinilla
+- **Contexto:** el actor Administrador necesita configurar el catálogo de tipos de prueba diagnóstica y sus atributos (`RF20`/`CU20`) siguiendo la plantilla `agente.md`, integrado con la autenticación común (`CU01`) y la auditoría (`CU25`), con versionado de módulos `1.1.0 → 1.2.0` en `servidor` y `cliente` (manteniendo `0.1.0` en `pom.xml` raíz y `<parent>`) y PR independiente.
+- **Decisión:** implementar `TipoPrueba` (reutilizando `PrioridadPrueba` y exigiendo consentimiento informado si requiere contraste), `RepositorioTiposPrueba` en memoria, `ServicioTiposPrueba` sincronizado frente a peticiones concurrentes, `TiposPruebaHttpHandler` (`/api/tipos-prueba`) protegido con `AutorizadorTiposPrueba.porSesion(AutenticadorSesion)` para `Rol.ADMINISTRADOR` y conectado a `ServicioAuditoria`, y `ClienteTiposPruebaHttp` (`AutoCloseable`) en `cliente.cu20`, registrado en `ServidorHTTP` y `AplicacionServidor`.
+- **Alternativas:** persistencia en base de datos o autorización desacoplada sin auditoría.
+- **Motivo:** respetar `agente.md` y la arquitectura existente (`D-004`, `D-005`, `D-006`, `D-025`, `D-028`) manteniendo una PR independiente por CDU.
+- **Consecuencias:** incremento de versión de módulos `1.1.0 → 1.2.0` en `servidor` y `cliente` (manteniendo `0.1.0` en `pom.xml` raíz y `<parent>`); almacenamiento volátil en memoria.
+
+### Uso de IA
+Se ha utilizado un agente de IA siguiendo la plantilla `agente.md` para implementar, integrar y probar el caso de uso CU20 en una rama y PR independiente.
+
 ---
 
 ## D-031 · Configuración de horarios operativos (CU22 / RF22)
 
-- **Contexto:** Tras el reinicio a la línea base de `develop`, se implementa de forma aislada en su propia rama y Pull Request el caso de uso **CU22 (Configurar horarios)** para el actor **Administrador**, siguiendo la plantilla común `agente.md` y el versionado de módulos de la guía (`1.1.0 → 1.2.0` en `servidor` y `cliente`, manteniendo `0.1.0` en `pom.xml` raíz y `<parent>`).
+- **Contexto:** Tras el reinicio a la línea base de `develop`, se implementa de forma aislada en su propia rama y Pull Request el caso de uso **CU22 (Configurar horarios)** para el actor **Administrador**, siguiendo la plantilla común `agente.md` y el versionado de módulos de la guía (`1.2.0 → 1.3.0` en `servidor` y `cliente`, manteniendo `0.1.0` en `pom.xml` raíz y `<parent>`).
 - **Decisión:**
   1. Modelar `HorarioOperativo` y `TipoRecursoHorario` (`SALA`, `EQUIPO`, `MEDICO`) con validación de franja (`horaInicio < horaFin`) y duración de hueco en `[1, 1440]`.
   2. Proteger concurrencia mediante `ConcurrentHashMap` con copias defensivas en `RepositorioHorariosMemoria` y sincronización en `ServicioHorarios` para evitar altas o reactivaciones simultáneas con id duplicado o solapamiento horario (`409`).
   3. Integrar `RepositorioHorarios` con `ServicioAgendas` manteniendo el constructor previo y añadiendo `consultarDisponibilidadConHorarios(...)`, de modo que las agendas médicas respeten las franjas activas del médico sin romper los casos de uso existentes.
-  4. Exponer `/api/horarios` restringido a `Rol.ADMINISTRADOR` vía `AutenticadorSesion`, registrando auditoría en `ServicioAuditoria` y proporcionando `ClienteHorariosHttp` respaldado por pruebas unitarias, de concurrencia, de contrato HTTP y de integración real con login.
-- **Prompt utilizado:** Reimplementación de CU20, CU21 y CU22 en ramas/PR independientes según la wiki del proyecto, `agente.md` y normativa SemVer 2.0.0 (con revisión responsable y verificación Maven/JaCoCo).
+  4. Exponer `/api/horarios` restringido a `Rol.ADMINISTRADOR` vía `AutenticadorSesion`, registrando auditoría en `ServicioAuditoria` y proporcionando `ClienteHorariosHttp` respaldado por pruebas unitarias, de concurrencia, de diseño/parametrizadas, de contrato HTTP y de integración real con login.
+- **Prompt utilizado:** Reimplementación de CU20, CU21 y CU22 en ramas/PR independientes según la wiki del proyecto, `agente.md` y normativa de versionado del equipo (con revisión responsable y verificación Maven/JaCoCo).
 
