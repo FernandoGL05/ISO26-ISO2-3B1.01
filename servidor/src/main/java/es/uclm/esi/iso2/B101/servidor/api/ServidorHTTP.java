@@ -34,6 +34,7 @@ import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAutorizacionPermisos;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionRoles;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionPacientes;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioHorarios;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioTiposPrueba;
 
 /**
@@ -259,6 +260,14 @@ public class ServidorHTTP {
             ServicioAuditoria servicioAuditoria) {
         PacientesHttpHandler.registrarEn(
                 server, servicio, autenticadorSesion, servicioAuditoria);
+    }
+
+    public void registrarHorarios(
+            ServicioHorarios servicio,
+            AutorizadorHorarios autorizador,
+            ServicioAuditoria servicioAuditoria) {
+        HorariosHttpHandler.registrarEn(
+                server, servicio, autorizador, servicioAuditoria);
     }
 
     public void registrarTiposPrueba(

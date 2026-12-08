@@ -305,3 +305,15 @@ Se ha utilizado un agente de IA siguiendo la plantilla `agente.md` para implemen
 
 Se ha utilizado ChatGPT como apoyo para revisar la configuración existente de JaCoCo, preparar la modificación y documentar la decisión. El responsable revisará el cambio y comprobará los resultados reales de Maven.
 
+---
+
+## D-031 · Configuración de horarios operativos (CU22 / RF22)
+
+- **Contexto:** Tras la línea base de `develop`, se implementa de forma aislada en su propia rama y Pull Request el caso de uso **CU22 (Configurar horarios)** para el actor **Administrador**, siguiendo la plantilla común `agente.md` y manteniendo la versión de módulos de `develop` (`1.2.0`) hasta el cierre de IT3 conforme a `D-027`.
+- **Decisión:**
+  1. Modelar `HorarioOperativo` y `TipoRecursoHorario` (`SALA`, `EQUIPO`, `MEDICO`) con validación de franja (`horaInicio < horaFin`) y duración de hueco en `[1, 1440]`.
+  2. Proteger concurrencia mediante `ConcurrentHashMap` con copias defensivas en `RepositorioHorariosMemoria` y sincronización en `ServicioHorarios` para evitar altas o reactivaciones simultáneas con id duplicado o solapamiento horario (`409`).
+  3. Integrar `RepositorioHorarios` con `ServicioAgendas` manteniendo el constructor previo y añadiendo `consultarDisponibilidadConHorarios(...)`, de modo que las agendas médicas respeten las franjas activas del médico sin romper los casos de uso existentes.
+  4. Exponer `/api/horarios` restringido a `Rol.ADMINISTRADOR` vía `AutenticadorSesion`, registrando auditoría en `ServicioAuditoria` y proporcionando `ClienteHorariosHttp` respaldado por pruebas unitarias, de concurrencia, de diseño/parametrizadas, de contrato HTTP y de integración real con login.
+- **Prompt utilizado:** Reimplementación de CU20, CU21 y CU22 en ramas/PR independientes según la wiki del proyecto, `agente.md` y normativa de versionado del equipo (`D-027`, con revisión responsable y verificación Maven/JaCoCo).
+
