@@ -14,6 +14,7 @@ import es.uclm.esi.iso2.B101.servidor.persistencia.AsociacionIdentidadesClinicas
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioAuditoriaAccesoMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioCitasMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioEncuestasSatisfaccionMemoria;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioHorariosMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioHistorialPruebasMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioIncidenciasMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioInformesPruebaMemoria;
@@ -51,6 +52,7 @@ import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAutorizacionPermisos;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionRoles;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionPacientes;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioHorarios;
 
 /**
  * Punto de entrada del servidor de Radiodiagnostico del SESCAM.
@@ -231,8 +233,13 @@ public class AplicacionServidor {
                                 pacientesPorMedico.getOrDefault(
                                         medicoId, Set.of()).contains(pacienteId));
 
+        RepositorioHorariosMemoria repositorioHorarios =
+                new RepositorioHorariosMemoria();
+        ServicioHorarios servicioHorarios =
+                new ServicioHorarios(repositorioHorarios);
+
         ServicioAgendas servicioAgendas =
-                new ServicioAgendas(repositorioCitas);
+                new ServicioAgendas(repositorioCitas, repositorioHorarios);
 
         ServicioInformesPrueba servicioInformesPrueba =
                 new ServicioInformesPrueba(
@@ -325,6 +332,11 @@ public class AplicacionServidor {
                 servicioListaEspera,
                 servicioAsignacion,
                 AutorizadorListaEspera.porSesion(autenticadorSesion),
+                servicioAuditoria);
+
+        servidor.registrarHorarios(
+                servicioHorarios,
+                AutorizadorHorarios.porSesion(autenticadorSesion),
                 servicioAuditoria);
 
         return servidor;

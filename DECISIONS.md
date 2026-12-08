@@ -238,3 +238,16 @@ La utilización de IA no sustituye la aprobación de las decisiones por parte de
 Se ha utilizado ChatGPT como apoyo para revisar las indicaciones de la profesora, analizar la configuración de pruebas y redactar la estrategia y las plantillas comunes.
 
 El responsable ha revisado el contenido. El uso de IA no sustituye la revisión humana ni la ejecución efectiva de las pruebas.
+
+---
+
+## D-031 · Configuración de horarios operativos (CU22 / RF22)
+
+- **Contexto:** Tras el reinicio a la línea base de `develop`, se implementa de forma aislada en su propia rama y Pull Request el caso de uso **CU22 (Configurar horarios)** para el actor **Administrador**, siguiendo la plantilla común `agente.md` y el versionado SemVer 2.0.0 (`0.2.0-SNAPSHOT` / `1.2.0-SNAPSHOT` al añadir funcionalidad retrocompatible).
+- **Decisión:**
+  1. Modelar `HorarioOperativo` y `TipoRecursoHorario` (`SALA`, `EQUIPO`, `MEDICO`) con validación de franja (`horaInicio < horaFin`) y duración de hueco en `[1, 1440]`.
+  2. Proteger concurrencia mediante `ConcurrentHashMap` con copias defensivas en `RepositorioHorariosMemoria` y sincronización en `ServicioHorarios` para evitar altas o reactivaciones simultáneas con id duplicado o solapamiento horario (`409`).
+  3. Integrar `RepositorioHorarios` con `ServicioAgendas` manteniendo el constructor previo y añadiendo `consultarDisponibilidadConHorarios(...)`, de modo que las agendas médicas respeten las franjas activas del médico sin romper los casos de uso existentes.
+  4. Exponer `/api/horarios` restringido a `Rol.ADMINISTRADOR` vía `AutenticadorSesion`, registrando auditoría en `ServicioAuditoria` y proporcionando `ClienteHorariosHttp` respaldado por pruebas unitarias, de concurrencia, de contrato HTTP y de integración real con login.
+- **Prompt utilizado:** Reimplementación de CU20, CU21 y CU22 en ramas/PR independientes según la wiki del proyecto, `agente.md` y normativa SemVer 2.0.0 (con revisión responsable y verificación Maven/JaCoCo).
+
