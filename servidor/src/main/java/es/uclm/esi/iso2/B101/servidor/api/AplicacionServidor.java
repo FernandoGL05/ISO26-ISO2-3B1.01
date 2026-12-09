@@ -14,6 +14,7 @@ import es.uclm.esi.iso2.B101.servidor.persistencia.AsociacionIdentidadesClinicas
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioAuditoriaAccesoMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioCitasMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioEncuestasSatisfaccionMemoria;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioBloqueosAgendaMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioHorariosMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioHistorialPruebasMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioIncidenciasMemoria;
@@ -54,6 +55,7 @@ import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAutorizacionPermisos;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionRoles;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionPacientes;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAgendasDiarias;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioHorarios;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioPoliticasCitacion;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioTiposPrueba;
@@ -351,6 +353,17 @@ public class AplicacionServidor {
         servidor.registrarHorarios(
                 servicioHorarios,
                 AutorizadorHorarios.porSesion(autenticadorSesion),
+                servicioAuditoria);
+
+        ServicioAgendasDiarias servicioAgendasDiarias =
+                new ServicioAgendasDiarias(
+                        repositorioHorarios,
+                        repositorioCitas,
+                        new RepositorioBloqueosAgendaMemoria(),
+                        Clock.systemDefaultZone());
+        servidor.registrarAgendasDiarias(
+                servicioAgendasDiarias,
+                AutorizadorAgendasDiarias.porSesion(autenticadorSesion),
                 servicioAuditoria);
 
         RepositorioTiposPruebaMemoria repositorioTiposPrueba =

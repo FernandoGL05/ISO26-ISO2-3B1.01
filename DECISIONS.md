@@ -339,3 +339,29 @@ Se ha utilizado ChatGPT como apoyo para revisar la configuración existente de J
 - **Consecuencias:** el cambio debe integrarse con la selección de la lista de espera de CU18; si la configuración no se conecta a esa selección, no tendrá efecto funcional. Se mantendrá el comportamiento actual por defecto.
 
 - **Trazabilidad:** D-025, D-027, D-028, issues #91 y #92.
+## D-033 · Gestión de agendas diarias (CU17)
+- **Fecha:** 09/12/2026.
+- **Iteración:** IT3 — Elaboración (último caso de uso de la iteración).
+- **Responsable:** Ernesto Morales Mora.
+- **Issues:** #94 (servidor) y #95 (cliente).
+- **Acta:** [Acta de asignación de IT3 (08/12/2026)](https://github.com/FernandoGL05/ISO26-ISO2-3B1.01/wiki/Actas-de-reuniones)
+
+- **Contexto:** RF17 requiere que Admisión gestione las agendas diarias de los médicos. Desde CU22 los horarios operativos de cada médico (franjas por día de la semana y duración de los huecos) ya se configuran en el sistema, y las citas se guardan en el repositorio común de citas. La rama `feature/CU17-agendas-diarias` (22/11) creaba agendas y huecos a mano, lo que duplicaría la configuración de CU22 y no tenía en cuenta las citas.
+
+- **Decisión:**
+  1. La agenda diaria no se crea a mano: se **genera** a partir de los horarios activos del médico para ese día de la semana (CU22), dividiendo cada franja en huecos de la duración configurada.
+  2. Cada hueco tiene un estado: `OCUPADO` si tiene una cita no cancelada del médico (si la cita no tiene duración, ocupa la del hueco), `BLOQUEADO` si Admisión ha bloqueado la franja y `LIBRE` en otro caso. La cita tiene prioridad sobre el bloqueo.
+  3. Admisión gestiona la agenda **bloqueando franjas** (ausencias, reuniones, averías) y **anulando bloqueos**. Una franja solo se puede bloquear si está dentro de un horario activo de ese día, la fecha es hoy o posterior, no se solapa con otro bloqueo activo y no tiene citas: las citas deben reprogramarse antes (CU16). El motivo es obligatorio (máximo 200 caracteres).
+  4. API `/api/agendas/diarias` (`GET ?medicoId=&fecha=`, `POST /bloqueos`, `GET /bloqueos/{id}`, `POST /bloqueos/{id}/anulacion`), protegida para el rol `ADMISION` con la sesión común (CU01) y con auditoría de cada operación y de los accesos denegados (CU25).
+  5. Cliente `ClienteAgendasDiariasHttp` en `cliente.cu17`. Bloqueos en memoria, siguiendo el patrón del proyecto.
+  6. Como es el último caso de uso de IT3 (CU22 y CU23 ya integrados), el PR sube cliente y servidor de 1.2.0 a 1.3.0 (D-027).
+
+- **Alternativas:** mantener la rama del 22/11 (agendas y huecos creados a mano) o incorporar a la agenda la edición de los horarios; se descartan porque duplican CU22. Se abandona la rama `feature/CU17-agendas-diarias` y se rehace el caso de uso sobre develop.
+- **Consecuencias:** los bloqueos todavía no los tienen en cuenta la consulta de disponibilidad (CU11) ni la asignación de citas (CU02, CU16) y de la lista de espera (CU18); queda pendiente conectarlos cuando se integre CU16. Los bloqueos se pierden al reiniciar el servidor.
+
+- **Pruebas:** diseño en `docs/pruebas/CU17-diseno-pruebas.md` (casos CP-CU17-01 a 42) y `CU17AgendasDiariasParametrizadaTest`; además, pruebas de dominio, servicio, API, cliente e integración con el servidor real.
+
+- **Trazabilidad:** D-004, D-005, D-006, D-025, D-027, D-028, D-031, issues #94 y #95.
+
+### Uso de IA
+Se utilizó Claude para analizar el código existente de CU11, CU22 y CU23, proponer el diseño (agenda generada desde los horarios en lugar de huecos manuales), implementar el caso de uso, diseñar las pruebas y comprobar que detectan defectos introducidos a propósito. Ernesto revisó el diseño, los resultados esperados según RF17 y ejecutó `mvn -B clean verify`.
