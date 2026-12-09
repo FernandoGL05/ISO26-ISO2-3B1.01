@@ -66,7 +66,7 @@ y aplica el orden configurado al consultar las entradas pendientes.
 
 - **Fecha:** 2026-12-09.
 - **Rama:** `feature/CU23-politicas-citacion`.
-- **Commit:** pendiente; la verificación se ejecutó sobre cambios locales sin commit.
+- **Commit:** `514072b` (verificado con `mvn -B clean verify`).
 - **Comando:** `mvn -B clean verify`
 - **Resultado:** `BUILD SUCCESS`. Servidor: 476 tests; cliente: 78 tests; 0 fallos,
   0 errores y 0 omitidos. JaCoCo: se superaron las comprobaciones de cobertura
