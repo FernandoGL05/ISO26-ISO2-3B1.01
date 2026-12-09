@@ -38,6 +38,7 @@ import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAgendasDiarias;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioHorarios;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioPoliticasCitacion;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioTiposPrueba;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionCitas;
 
 /**
  * Servidor HTTP de la aplicacion de radiodiagnostico.
@@ -241,6 +242,14 @@ public class ServidorHTTP {
             ServicioAuditoria servicioAuditoria) {
         ListaEsperaHttpHandler.registrarEn(
                 server, gestion, asignacion, autorizador, servicioAuditoria);
+    }
+
+    public void registrarGestionCitas(
+            ServicioGestionCitas servicio,
+            AutorizadorGestionCitas autorizador,
+            ServicioAuditoria servicioAuditoria) {
+        GestionCitasHttpHandler.registrarEn(
+                server, servicio, autorizador, servicioAuditoria);
     }
 
     public void registrarGestionRoles(
