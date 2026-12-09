@@ -40,6 +40,12 @@ final class JsonApiCitas {
         return json.toString();
     }
 
+    static String cita(Cita cita) {
+        StringBuilder json = new StringBuilder();
+        appendCita(json, cita);
+        return json.toString();
+    }
+
     static String exito(String mensaje) {
         return "{\"exito\":true,\"mensaje\":" + cadena(mensaje) + "}";
     }

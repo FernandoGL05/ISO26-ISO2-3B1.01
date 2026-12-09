@@ -59,6 +59,7 @@ import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAgendasDiarias;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioHorarios;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioPoliticasCitacion;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioTiposPrueba;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionCitas;
 
 /**
  * Punto de entrada del servidor de Radiodiagnostico del SESCAM.
@@ -343,6 +344,15 @@ public class AplicacionServidor {
                         repositorioListaEspera,
                         repositorioCitas,
                         relojListaEspera);
+
+        ServicioGestionCitas servicioGestionCitas =
+                new ServicioGestionCitas(
+                        repositorioCitas,
+                        relojAutenticacion.withZone(ZoneId.systemDefault()));
+        servidor.registrarGestionCitas(
+                servicioGestionCitas,
+                AutorizadorGestionCitas.porSesion(autenticadorSesion),
+                servicioAuditoria);
 
         servidor.registrarListaEspera(
                 servicioListaEspera,
