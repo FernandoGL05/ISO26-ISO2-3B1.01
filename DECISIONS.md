@@ -317,3 +317,25 @@ Se ha utilizado ChatGPT como apoyo para revisar la configuración existente de J
   4. Exponer `/api/horarios` restringido a `Rol.ADMINISTRADOR` vía `AutenticadorSesion`, registrando auditoría en `ServicioAuditoria` y proporcionando `ClienteHorariosHttp` respaldado por pruebas unitarias, de concurrencia, de diseño/parametrizadas, de contrato HTTP y de integración real con login.
 - **Prompt utilizado:** Reimplementación de CU20, CU21 y CU22 en ramas/PR independientes según la wiki del proyecto, `agente.md` y normativa de versionado del equipo (`D-027`, con revisión responsable y verificación Maven/JaCoCo).
 
+
+## D-032 · Configuración del orden de prioridades de citación (CU23)
+- **Fecha:** 09/12/2026.
+- **Iteración:** IT3 — Construcción.
+- **Responsable:** Ainhoa.
+- **Issues:** #91 (servidor) y #92 (cliente).
+- **Acta:** [Acta de asignación de IT3 (08/12/2026)](https://github.com/FernandoGL05/ISO26-ISO2-3B1.01/wiki/Actas-de-reuniones)
+
+- **Contexto:** RF23 requiere configurar políticas de citación y prioridades. El sistema ya utiliza las prioridades `URGENTE`, `PREFERENTE` y `ORDINARIA`, y actualmente su orden está fijado en el código de la lista de espera.
+
+- **Decisión:**
+  1. Mantener una única configuración global con las tres prioridades existentes; no se podrán crear ni eliminar categorías.
+  2. Permitir consultar y actualizar su orden mediante `GET /api/politicas-citacion` y `PUT /api/politicas-citacion`.
+  3. Inicializarla con el orden actual: `URGENTE`, `PREFERENTE`, `ORDINARIA`. La actualización debe incluir cada prioridad exactamente una vez.
+  4. Aplicar el orden configurado al seleccionar la siguiente entrada de la lista de espera; mantener la antigüedad como criterio de desempate. Los cambios no alteran prioridades ya asignadas ni citas existentes.
+  5. Proteger las operaciones para el rol `ADMINISTRADOR` mediante la sesión común y registrar los cambios en la auditoría de CU25.
+  6. Mantener la configuración en memoria, siguiendo el patrón del proyecto.
+
+- **Alternativas:** permitir prioridades arbitrarias o reglas distintas por tipo de prueba; se descartan en este incremento porque no están concretadas en el enunciado y requieren ampliar los flujos que usan las prioridades.
+- **Consecuencias:** el cambio debe integrarse con la selección de la lista de espera de CU18; si la configuración no se conecta a esa selección, no tendrá efecto funcional. Se mantendrá el comportamiento actual por defecto.
+
+- **Trazabilidad:** D-025, D-027, D-028, issues #91 y #92.
