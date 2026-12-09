@@ -167,4 +167,4 @@ Criterio: cada decisión toma los valores verdadero y falso. En las decisiones c
 
 | Fecha | Commit base | Casos | Resultado |
 | --- | --- | --- | --- |
-| 09/12/2026 | develop `e37f4f7` + rama `feature/CU17-gestionar-agendas-diarias` | CP-CU17-01 a CP-CU17-42 | Superados 42/42 en una ejecución previa; pendiente de confirmar con `mvn -B clean verify` y JaCoCo en local y en el CI |
+| 09/12/2026, 14:54 | develop `e37f4f7` + rama `feature/CU17-gestionar-agendas-diarias` (`5613896`) | CP-CU17-01 a CP-CU17-42 | Superados 42/42. `mvn -B clean verify` en local: servidor 530 tests y cliente 83, sin fallos ni omitidos; JaCoCo «All coverage checks have been met» (líneas: servidor 84,7 %, cliente 79,0 %). Clases de CU17: `ServicioAgendasDiarias`, `BloqueoAgenda` y `AgendasDiariasHttpHandler` al 100 % de líneas. BUILD SUCCESS |
