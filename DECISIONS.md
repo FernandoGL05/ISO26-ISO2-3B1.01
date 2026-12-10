@@ -365,3 +365,31 @@ Se ha utilizado ChatGPT como apoyo para revisar la configuración existente de J
 
 ### Uso de IA
 Se utilizó Claude para analizar el código existente de CU11, CU22 y CU23, proponer el diseño (agenda generada desde los horarios en lugar de huecos manuales), implementar el caso de uso, diseñar las pruebas y comprobar que detectan defectos introducidos a propósito. Ernesto revisó el diseño, los resultados esperados según RF17 y ejecutó `mvn -B clean verify`.
+
+## D-034 · CU10: estados y gestión de las solicitudes del médico
+
+- **Fecha:** 10/12/2026.
+- **Iteración:** IT5 — Construcción.
+- **Responsable:** <!-- completar -->
+- **Issues:** #NN (servidor) y #MM (cliente). <!-- completar -->
+
+- **Contexto:** RF10 requiere que el médico consulte y gestione el estado de sus solicitudes. Las solicitudes de pruebas diagnósticas de CU08 solo tenían el estado `PENDIENTE` y no se podían modificar.
+
+- **Decisión:**
+  1. `EstadoSolicitudPrueba` pasa a tener `PENDIENTE`, `CITADA`, `REALIZADA` y `CANCELADA`. Transiciones permitidas: PENDIENTE → CITADA o CANCELADA; CITADA → REALIZADA o CANCELADA. REALIZADA y CANCELADA son finales.
+  2. Cancelar exige un motivo; en el resto de transiciones es opcional. Se guarda el motivo del último cambio (`motivoEstado`).
+  3. La regla de transición vive en el dominio (`SolicitudPruebaDiagnostica.cambiarEstado`), no en el handler.
+  4. Se amplía la API de CU08 en lugar de crear otra: `GET /api/prescripciones-pruebas?estado=` y `POST /api/prescripciones-pruebas/{id}/estado` con `{"estado":…, "motivo":…}`. Respuestas: 200, 400 (datos inválidos o falta el motivo), 401, 403 (sin rol médico), 404 (inexistente o de otro médico, como en el detalle de CU08, para no revelar solicitudes ajenas) y 409 (transición no permitida).
+  5. Cada cambio de estado, aceptado o rechazado, se audita como `CAMBIAR_ESTADO_PRESCRIPCION_PRUEBA` (CU25).
+  6. Cliente `ClienteSolicitudesMedicoHttp` en `cliente.cu10`.
+  7. El PR sube cliente y servidor a 1.5.0 (D-027).
+
+- **Alternativas:** un setter libre de estado (sin reglas); 403 para solicitudes ajenas (revelaría que existen); 400 para transiciones no permitidas (409 describe mejor el conflicto con el estado actual y es el código que ya usaba el handler).
+- **Consecuencias:** CU16 y CU13 todavía no cambian automáticamente la solicitud a `CITADA` o `REALIZADA` al citar o realizar la prueba; el médico lo hace manualmente. Queda pendiente conectarlo.
+
+- **Pruebas:** diseño en `docs/pruebas/CU10-diseno-pruebas.md` y `CU10SolicitudesParametrizadaTest`; además, pruebas de dominio, repositorio, API y cliente.
+
+- **Trazabilidad:** D-027, D-028, CU08, issues #NN y #MM.
+
+### Uso de IA
+Se utilizó Claude para analizar el código de CU08, proponer los estados y transiciones, implementar el caso de uso y diseñar las pruebas. <!-- completar: qué revisó el responsable y resultado de mvn -B clean verify -->
