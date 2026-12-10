@@ -5,8 +5,8 @@
 | Caso de uso / requisito | CU10 · RF10 (consultar y gestionar el estado de las solicitudes del médico) |
 | Iteración | IT5 (Construcción) |
 | Módulo y nivel | servidor · unitario y de integración entre servicio, dominio y repositorio |
-| Responsable | <!-- completar --> |
-| Issues | #NN (servidor), #MM (cliente) <!-- completar --> |
+| Responsable | Diego Calcerrada Romero |
+| Issues | #63 (servidor), #62 (cliente) |
 | Fecha de diseño | 10/12/2026 |
 | Versión de referencia | develop `48ad12e` (cliente y servidor 1.4.0) |
 | Clase JUnit | `servidor/src/test/java/.../servidor/servicio/CU10SolicitudesParametrizadaTest.java` |
@@ -148,4 +148,4 @@ Criterio: cada decisión toma los valores verdadero y falso. En las decisiones c
 
 | Fecha | Commit base | Casos | Resultado |
 | --- | --- | --- | --- |
-| 10/12/2026 | <!-- commit --> | CP-CU10-01 a CP-CU10-41 | <!-- completar: «Tests run: …» del servidor y del cliente, «All coverage checks have been met», BUILD SUCCESS --> |
+| 10/12/2026 | `ef4edf2` | CP-CU10-01 a CP-CU10-41 | Superados 41/41. `mvn -B clean verify` en local: servidor 722 y cliente 129 tests sin fallos, errores ni omitidos; JaCoCo: «All coverage checks have been met» en los dos módulos. BUILD SUCCESS |

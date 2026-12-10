@@ -370,8 +370,8 @@ Se utilizó Claude para analizar el código existente de CU11, CU22 y CU23, prop
 
 - **Fecha:** 10/12/2026.
 - **Iteración:** IT5 — Construcción.
-- **Responsable:** <!-- completar -->
-- **Issues:** #NN (servidor) y #MM (cliente). <!-- completar -->
+- **Responsable:** Diego Calcerrada Romero
+- **Issues:** #63 (servidor) y #62 (cliente).
 
 - **Contexto:** RF10 requiere que el médico consulte y gestione el estado de sus solicitudes. Las solicitudes de pruebas diagnósticas de CU08 solo tenían el estado `PENDIENTE` y no se podían modificar.
 
@@ -389,7 +389,9 @@ Se utilizó Claude para analizar el código existente de CU11, CU22 y CU23, prop
 
 - **Pruebas:** diseño en `docs/pruebas/CU10-diseno-pruebas.md` y `CU10SolicitudesParametrizadaTest`; además, pruebas de dominio, repositorio, API y cliente.
 
-- **Trazabilidad:** D-027, D-028, CU08, issues #NN y #MM.
+- **Trazabilidad:** D-027, D-028, CU08, issues #63 y #62.
 
 ### Uso de IA
-Se utilizó Claude para analizar el código de CU08, proponer los estados y transiciones, implementar el caso de uso y diseñar las pruebas. <!-- completar: qué revisó el responsable y resultado de mvn -B clean verify -->
+Se utilizó Claude para analizar el código de CU08, proponer los estados y transiciones, implementar el caso de uso y diseñar las pruebas.
+El responsable revisó que se cumplieran los requisitos especificados y que la construcción se realizara de forma clara y limpia.
+mvn -B clean verify pasa correctamente todos los test y el programa se ejecuta correctamente.

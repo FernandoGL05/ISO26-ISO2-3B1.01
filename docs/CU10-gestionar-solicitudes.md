@@ -7,7 +7,7 @@ CU10 permite al médico autenticado consultar las solicitudes de pruebas diagnó
 - Actor principal: médico.
 - Precondición: sesión válida de CU01 y asociación clínica del médico. Para cambiar el estado, la solicitud debe existir y ser del médico de la sesión.
 - Postcondición de éxito: la solicitud queda en el nuevo estado, con el motivo del cambio si se indicó, y la operación queda auditada (CU25).
-- Trazabilidad: issues #NN (servidor) y #MM (cliente) <!-- completar -->; decisión D-034. Iteración IT5. Cliente y servidor 1.5.0.
+- Trazabilidad: issues #63 (servidor) y #62 (cliente) ; decisión D-034. Iteración IT5. Cliente y servidor 1.5.0.
 
 ### Diagrama de actividades (análisis)
 
@@ -330,5 +330,5 @@ La persistencia es en memoria y los cambios de estado se pierden al reiniciar el
 - Diseño de pruebas: [CU10-diseno-pruebas.md](pruebas/CU10-diseno-pruebas.md).
 - 41 casos (CP-CU10-01 a CP-CU10-41) en `CU10SolicitudesParametrizadaTest`, una fila de `@CsvSource` por caso.
 - Pruebas adicionales: `SolicitudPruebaDiagnosticaEstadoTest` (dominio), `RepositorioPrescripcionesDiagnosticasActualizarTest` (repositorio), `PrescripcionesPruebasEstadoHttpHandlerTest` (HTTP, autorización y auditoría) y `ClienteSolicitudesMedicoHttpTest` (cliente).
-- Validación local: `mvn -B clean verify`, BUILD SUCCESS. <!-- completar: número de pruebas del servidor y del cliente y cobertura -->
+- Validación local: `mvn -B clean verify`, BUILD SUCCESS; 722 pruebas del servidor y 129 del cliente, sin fallos.
 - Versiones: cliente y servidor 1.4.0 → 1.5.0; proyecto raíz 0.2.0-SNAPSHOT.
