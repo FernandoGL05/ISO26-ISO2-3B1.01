@@ -2,6 +2,7 @@ package es.uclm.esi.iso2.B101.cliente.cu21;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import es.uclm.esi.iso2.B101.cliente.cu20.ClienteTiposPruebaHttp;
 import es.uclm.esi.iso2.B101.servidor.api.AplicacionServidor;
 import es.uclm.esi.iso2.B101.servidor.api.JsonUtil;
 import es.uclm.esi.iso2.B101.servidor.api.ServidorHTTP;
@@ -49,21 +50,34 @@ class ProtocolosIntegracionTest {
     void completaElFlujoConLoginRealDeAdministradorYAuditoria() throws Exception {
         String token = iniciarSesion("admin1", "admin123");
 
-        try (var cliente = new ClienteProtocolosHttp(urlBase, token)) {
+        try (var clienteTipos = new ClienteTiposPruebaHttp(urlBase, token);
+                var cliente = new ClienteProtocolosHttp(urlBase, token)) {
+            assertEquals(404, cliente.crearProtocolo(
+                    "PROT-INEX", "Protocolo Tipo Inexistente", "TP-999",
+                    "Desc", "Prep", "Seg", false).codigoHttp());
+
+            var tipoCreado = clienteTipos.crearTipoPrueba(
+                    "RM Cerebral Integracion", "RM", "Resonancia-3T", "Sala-RM1",
+                    45, "Retirar objetos metalicos", false, false,
+                    "Control implantes", "ORDINARIA", true);
+            assertEquals(201, tipoCreado.codigoHttp());
+            String tipoPruebaId = JsonUtil.parsearObjetoPlano(tipoCreado.cuerpoJson()).get("id");
+            assertNotNull(tipoPruebaId);
+
             var creado = cliente.crearProtocolo(
-                    "PROT-RM-01", "Protocolo RM Cerebral", "TP-1",
+                    "PROT-RM-01", "Protocolo RM Cerebral", tipoPruebaId,
                     "Secuencias T1/T2/FLAIR", "Retirar metales", "Sin implantes", false);
             assertEquals(201, creado.codigoHttp());
 
             String id = JsonUtil.parsearObjetoPlano(creado.cuerpoJson()).get("id");
             assertNotNull(id);
 
-            var listado = cliente.listarProtocolos("TP-1");
+            var listado = cliente.listarProtocolos(tipoPruebaId);
             assertEquals(200, listado.codigoHttp());
             assertTrue(listado.cuerpoJson().contains("PROT-RM-01"));
 
             var actualizado = cliente.actualizarProtocolo(
-                    id, "PROT-RM-01", "Protocolo RM Cerebral con Contraste", "TP-1",
+                    id, "PROT-RM-01", "Protocolo RM Cerebral con Contraste", tipoPruebaId,
                     "Añadir gadolinio", "Ayuno 4h", "Test renal previo", true);
             assertEquals(200, actualizado.codigoHttp());
             assertTrue(actualizado.cuerpoJson().contains("\"version\":2"));

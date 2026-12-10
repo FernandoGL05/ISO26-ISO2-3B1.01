@@ -34,8 +34,12 @@ import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAutorizacionPermisos;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionRoles;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionPacientes;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAgendasDiarias;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioHorarios;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioPoliticasCitacion;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioProtocolos;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioTiposPrueba;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionCitas;
 
 /**
  * Servidor HTTP de la aplicacion de radiodiagnostico.
@@ -241,6 +245,14 @@ public class ServidorHTTP {
                 server, gestion, asignacion, autorizador, servicioAuditoria);
     }
 
+    public void registrarGestionCitas(
+            ServicioGestionCitas servicio,
+            AutorizadorGestionCitas autorizador,
+            ServicioAuditoria servicioAuditoria) {
+        GestionCitasHttpHandler.registrarEn(
+                server, servicio, autorizador, servicioAuditoria);
+    }
+
     public void registrarGestionRoles(
             ServicioGestionRoles servicio,
             AutenticadorSesion autenticadorSesion,
@@ -262,11 +274,34 @@ public class ServidorHTTP {
                 server, servicio, autenticadorSesion, servicioAuditoria);
     }
 
+    public void registrarHorarios(
+            ServicioHorarios servicio,
+            AutorizadorHorarios autorizador,
+            ServicioAuditoria servicioAuditoria) {
+        HorariosHttpHandler.registrarEn(
+                server, servicio, autorizador, servicioAuditoria);
+    }
+
     public void registrarTiposPrueba(
             ServicioTiposPrueba servicio,
             AutorizadorTiposPrueba autorizador,
             ServicioAuditoria servicioAuditoria) {
         TiposPruebaHttpHandler.registrarEn(server, servicio, autorizador, servicioAuditoria);
+    }
+
+    public void registrarAgendasDiarias(
+            ServicioAgendasDiarias servicio,
+            AutorizadorAgendasDiarias autorizador,
+            ServicioAuditoria servicioAuditoria) {
+        AgendasDiariasHttpHandler.registrarEn(server, servicio, autorizador, servicioAuditoria);
+    }
+
+    public void registrarPoliticasCitacion(
+            ServicioPoliticasCitacion servicio,
+            AutorizadorPoliticasCitacion autorizador,
+            ServicioAuditoria servicioAuditoria) {
+        PoliticasCitacionHttpHandler.registrarEn(
+                server, servicio, autorizador, servicioAuditoria);
     }
 
     public void registrarProtocolos(

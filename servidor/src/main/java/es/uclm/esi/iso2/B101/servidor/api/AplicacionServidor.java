@@ -14,6 +14,8 @@ import es.uclm.esi.iso2.B101.servidor.persistencia.AsociacionIdentidadesClinicas
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioAuditoriaAccesoMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioCitasMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioEncuestasSatisfaccionMemoria;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioBloqueosAgendaMemoria;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioHorariosMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioHistorialPruebasMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioIncidenciasMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioInformesPruebaMemoria;
@@ -30,6 +32,7 @@ import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioSolicitudesCitaMem
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioTiposPruebaMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioUsuariosMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioPacientesMemoria;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioPoliticasCitacionMemoria;
 import es.uclm.esi.iso2.B101.servidor.seguridad.AutenticadorSesion;
 import es.uclm.esi.iso2.B101.servidor.seguridad.GeneradorTokens;
 import es.uclm.esi.iso2.B101.servidor.seguridad.GestorContrasenas;
@@ -53,8 +56,12 @@ import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAutorizacionPermisos;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionRoles;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionPacientes;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAgendasDiarias;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioHorarios;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioPoliticasCitacion;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioProtocolos;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioTiposPrueba;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionCitas;
 
 /**
  * Punto de entrada del servidor de Radiodiagnostico del SESCAM.
@@ -235,8 +242,13 @@ public class AplicacionServidor {
                                 pacientesPorMedico.getOrDefault(
                                         medicoId, Set.of()).contains(pacienteId));
 
+        RepositorioHorariosMemoria repositorioHorarios =
+                new RepositorioHorariosMemoria();
+        ServicioHorarios servicioHorarios =
+                new ServicioHorarios(repositorioHorarios);
+
         ServicioAgendas servicioAgendas =
-                new ServicioAgendas(repositorioCitas);
+                new ServicioAgendas(repositorioCitas, repositorioHorarios);
 
         ServicioInformesPrueba servicioInformesPrueba =
                 new ServicioInformesPrueba(
@@ -289,6 +301,15 @@ public class AplicacionServidor {
                 servicioRealizacionPruebas,
                 servicioAuditoria);
 
+        RepositorioPoliticasCitacionMemoria repositorioPoliticasCitacion =
+                new RepositorioPoliticasCitacionMemoria();
+        ServicioPoliticasCitacion servicioPoliticasCitacion =
+                new ServicioPoliticasCitacion(repositorioPoliticasCitacion);
+        servidor.registrarPoliticasCitacion(
+                servicioPoliticasCitacion,
+                AutorizadorPoliticasCitacion.porSesion(autenticadorSesion),
+                servicioAuditoria);
+
                 servidor.registrarGestionRoles(
                         servicioGestionRoles,
                         autenticadorSesion,
@@ -310,7 +331,8 @@ public class AplicacionServidor {
                         servicioAutorizacionPermisos);
 
         RepositorioListaEsperaMemoria repositorioListaEspera =
-                new RepositorioListaEsperaMemoria();
+                new RepositorioListaEsperaMemoria(
+                        repositorioPoliticasCitacion);
 
         Clock relojListaEspera =
                 relojAutenticacion.withZone(ZoneId.systemDefault());
@@ -325,10 +347,35 @@ public class AplicacionServidor {
                         repositorioCitas,
                         relojListaEspera);
 
+        ServicioGestionCitas servicioGestionCitas =
+                new ServicioGestionCitas(
+                        repositorioCitas,
+                        relojAutenticacion.withZone(ZoneId.systemDefault()));
+        servidor.registrarGestionCitas(
+                servicioGestionCitas,
+                AutorizadorGestionCitas.porSesion(autenticadorSesion),
+                servicioAuditoria);
+
         servidor.registrarListaEspera(
                 servicioListaEspera,
                 servicioAsignacion,
                 AutorizadorListaEspera.porSesion(autenticadorSesion),
+                servicioAuditoria);
+
+        servidor.registrarHorarios(
+                servicioHorarios,
+                AutorizadorHorarios.porSesion(autenticadorSesion),
+                servicioAuditoria);
+
+        ServicioAgendasDiarias servicioAgendasDiarias =
+                new ServicioAgendasDiarias(
+                        repositorioHorarios,
+                        repositorioCitas,
+                        new RepositorioBloqueosAgendaMemoria(),
+                        Clock.systemDefaultZone());
+        servidor.registrarAgendasDiarias(
+                servicioAgendasDiarias,
+                AutorizadorAgendasDiarias.porSesion(autenticadorSesion),
                 servicioAuditoria);
 
         RepositorioTiposPruebaMemoria repositorioTiposPrueba =
@@ -343,7 +390,9 @@ public class AplicacionServidor {
         RepositorioProtocolosMemoria repositorioProtocolos =
                 new RepositorioProtocolosMemoria();
         ServicioProtocolos servicioProtocolos =
-                new ServicioProtocolos(repositorioProtocolos);
+                new ServicioProtocolos(
+                        repositorioProtocolos,
+                        id -> repositorioTiposPrueba.buscarPorId(id).isPresent());
         servidor.registrarProtocolos(
                 servicioProtocolos,
                 AutorizadorProtocolos.porSesion(autenticadorSesion),

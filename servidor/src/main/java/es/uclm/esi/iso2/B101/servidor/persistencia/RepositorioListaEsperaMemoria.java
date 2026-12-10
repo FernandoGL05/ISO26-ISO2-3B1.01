@@ -4,6 +4,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import es.uclm.esi.iso2.B101.servidor.dominio.EntradaListaEspera;
@@ -13,14 +14,19 @@ import es.uclm.esi.iso2.B101.servidor.dominio.PrioridadPrueba;
 public final class RepositorioListaEsperaMemoria
         implements RepositorioListaEspera {
 
-    private static final Comparator<EntradaListaEspera> ORDEN =
-            Comparator.comparingInt(
-                    (EntradaListaEspera entrada) ->
-                            pesoPrioridad(entrada.getPrioridad()))
-                    .thenComparing(EntradaListaEspera::getFechaEntrada)
-                    .thenComparing(EntradaListaEspera::getId);
-
+    private final RepositorioPoliticasCitacion repositorioPoliticas;
     private final Map<String, EntradaListaEspera> entradas = new HashMap<>();
+
+    public RepositorioListaEsperaMemoria() {
+        this(new RepositorioPoliticasCitacionMemoria());
+    }
+
+    public RepositorioListaEsperaMemoria(
+            RepositorioPoliticasCitacion repositorioPoliticas) {
+        this.repositorioPoliticas = Objects.requireNonNull(
+                repositorioPoliticas,
+                "repositorioPoliticas no puede ser nulo");
+    }
 
     @Override
     public synchronized void guardar(EntradaListaEspera entrada) {
@@ -79,7 +85,7 @@ public final class RepositorioListaEsperaMemoria
         return entradas.values().stream()
                 .filter(entrada ->
                         entrada.getEstado() == EstadoEntradaListaEspera.PENDIENTE)
-                .sorted(ORDEN)
+                .sorted(comparadorPrioridades())
                 .toList();
     }
 
@@ -91,16 +97,24 @@ public final class RepositorioListaEsperaMemoria
         return entradas.values().stream()
                 .filter(entrada ->
                         entrada.getPacienteId().equals(pacienteId))
-                .sorted(ORDEN)
+                .sorted(comparadorPrioridades())
                 .toList();
     }
 
-    private static int pesoPrioridad(PrioridadPrueba prioridad) {
-        return switch (prioridad) {
-            case URGENTE -> 0;
-            case PREFERENTE -> 1;
-            case ORDINARIA -> 2;
-        };
+    private Comparator<EntradaListaEspera> comparadorPrioridades() {
+        List<PrioridadPrueba> orden =
+                repositorioPoliticas.consultarOrden();
+
+        return Comparator.comparingInt((EntradaListaEspera entrada) -> {
+            int posicion = orden.indexOf(entrada.getPrioridad());
+            if (posicion < 0) {
+                throw new IllegalStateException(
+                        "La prioridad de la entrada no está configurada");
+            }
+            return posicion;
+        })
+                .thenComparing(EntradaListaEspera::getFechaEntrada)
+                .thenComparing(EntradaListaEspera::getId);
     }
 
     private static void validarTexto(String valor, String nombre) {

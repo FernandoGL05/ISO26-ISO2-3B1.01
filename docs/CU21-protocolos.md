@@ -14,11 +14,11 @@ CU21 permite al administrador del sistema crear, consultar, versionar al editar 
 
 ## Reglas de negocio y componentes reutilizados
 
-- **Reutilización:** `AutenticadorSesion` (`CU01`) mediante `AutorizadorProtocolos`, `ServicioAuditoria` (`CU25`) y fábrica `AplicacionServidor`/`ServidorHTTP`.
-- **Validaciones:** campos textuales obligatorios, unicidad de `codigo` (insensible a mayúsculas/minúsculas) protegida con sincronización ante peticiones concurrentes, versionado `>= 1` y verificación de `tipoPruebaId` mediante predicado inyectable `existeTipoPrueba`.
-- **Versionado (guía del grupo):** incremento de los módulos `servidor` y `cliente` de `1.2.0` a `1.3.0`, manteniendo `0.1.0` en `pom.xml` raíz y `<parent>`.
+- **Reutilización:** `AutenticadorSesion` (`CU01`) mediante `AutorizadorProtocolos`, catálogo real de `CU20` (`RepositorioTiposPruebaMemoria`), `ServicioAuditoria` (`CU25`) y fábrica `AplicacionServidor`/`ServidorHTTP`.
+- **Validaciones:** campos textuales obligatorios, unicidad de `codigo` (insensible a mayúsculas/minúsculas) protegida con sincronización ante peticiones concurrentes, versionado `>= 1` y verificación de `tipoPruebaId` mediante `id -> repositorioTiposPrueba.buscarPorId(id).isPresent()`.
+- **Versionado (D-027):** sin cambio en este PR (`servidor` y `cliente` se mantienen en `1.4.0` de `develop`, y `<parent>`/`pom.xml` en `0.2.0-SNAPSHOT`); el incremento a `1.5.0` corresponde al PR que cierre IT5 una vez integrados `CU10` y `CU21`.
 
 ## Limitaciones e integraciones pendientes
 
 - Persistencia volátil en memoria (`RepositorioProtocolosMemoria`).
-- En `AplicacionServidor`, el predicado por defecto valida que `tipoPruebaId` no esté vacío; al fusionar `CU20` en `develop`, basta inyectar `id -> repositorioTiposPrueba.buscarPorId(id).isPresent()` para enlazar ambos repositorios.
+- `ServicioProtocolos` ya queda integrado en `AplicacionServidor` con `RepositorioTiposPruebaMemoria` (CU20); si el protocolo exige un tipo de prueba inexistente se devuelve `404 Not Found`.

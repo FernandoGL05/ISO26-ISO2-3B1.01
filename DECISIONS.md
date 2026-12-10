@@ -206,6 +206,40 @@ El responsable de la tarea ha revisado el contenido, actualizado la Wiki y compr
 
 La utilización de IA no sustituye la aprobación de las decisiones por parte del equipo ni la ejecución de las pruebas necesarias para verificar los requisitos de calidad. 
 
+## D-027 · Replanificación hasta el 14/12 y política de versiones y releases
+
+- **Fecha:** 08/12/2026.
+- **Iteración:** cierre de IT2 y planificación de IT3 a IT10.
+- **Contexto:** la profesora indicó que no se estaba siguiendo el PUD (se integraron casos de uso de IT5 a IT8 antes que los de IT1 a IT4), que faltaba replanificar con fechas, fin real, versión y horas, que la versión de los módulos debía subir en cada iteración y que, tras la release v0.1.0, develop debía pasar a 0.2.0-SNAPSHOT mediante una rama `chore/`.
+
+- **Decisión 1 · Orden y fechas.** Los casos de uso pendientes se integran en el orden de iteraciones del plan. Las fechas previstas originales se conservan como histórico; las nuevas son:
+
+  | Iteración | Casos de uso pendientes | Fin previsto (nuevo) | Versión al cerrar (cliente y servidor) | Release |
+  | --- | --- | --- | --- | --- |
+  | IT2 | CU15, CU20 | 07/12 (fin real 08/12) | 1.2.0 | — |
+  | IT3 | CU22, CU23, CU17 | 09/12 | 1.3.0 | — |
+  | IT4 | CU16 | 09/12 | 1.4.0 | — |
+  | IT5 | CU10, CU21 | 10/12 | 1.5.0 | — |
+  | IT6 | CU26 | 10/12 | 1.6.0 | v0.2.0 |
+  | IT9 | CU14, CU19, CU27 | 11/12 | 1.7.0 | — |
+  | IT10 | Pruebas, correcciones y documentación | 14/12 | 1.7.x | v1.0.0 |
+
+  Los casos de uso ya integrados fuera de orden (CU01–CU09, CU11–CU13, CU18, CU24 y CU25) se documentan con su fecha real de integración, sin modificarla.
+
+- **Decisión 2 · Versión de los módulos.** Cliente y servidor se versionan juntos y con el mismo número, porque se integran y prueban como un único incremento. El PR que cierra cada iteración sube el número intermedio (1.2.0 → 1.3.0). Las correcciones posteriores suben el último número (1.3.0 → 1.3.1). Las iteraciones anteriores a la release v0.1.0 no incrementaron la versión y quedan registradas con su versión real, 1.0.0-SNAPSHOT.
+
+- **Decisión 3 · Releases.** Solo se publican releases en `main` en los hitos de entrega: v0.1.0 (04/12, línea base), v0.2.0 (10/12, funcionalidades integradas) y v1.0.0 (14/12, entrega). Cada release sigue el procedimiento indicado por la profesora: rama `release/X.Y.Z`, PR a `main`, etiqueta `vX.Y.Z`, Release en GitHub, PR de vuelta a `develop` y rama `chore/version-<siguiente>-SNAPSHOT` con su PR.
+
+- **Decisión 4 · Pruebas por caso de uso.** Los casos de uso pendientes no se consideran terminados sin su diseño de pruebas y sus pruebas parametrizadas (D-028). Los ya integrados se documentan a posteriori, en paralelo, por su responsable.
+
+- **Alternativas:** publicar una release por cada iteración o versionar cliente y servidor por separado.
+- **Motivo:** cumplir las indicaciones de la profesora (releases solo en hitos, versión del módulo por iteración), mantener la trazabilidad entre iteración, versión y PR, y reducir el trabajo de integración en el tiempo disponible.
+- **Consecuencias:** actualización de la tabla de iteraciones de la página Planificación de la wiki (inicio, fin previsto, fin real, versión, release y horas reales), de la guía de versionado del equipo y de los títulos de los issues con la versión correspondiente.
+- **Evidencias:** release v0.1.0; PR #59 (cierre de IT2, versión 1.2.0); PR #87 (develop a 0.2.0-SNAPSHOT); acta de la reunión correspondiente.
+
+### Uso de IA
+Se utilizó Claude para analizar las indicaciones de la profesora y el estado del repositorio y para proponer la replanificación y la política de versiones. El equipo revisó y aprobó el contenido; la decisión no sustituye la aprobación del equipo.
+
 ## D-028 · Definición del plan y estrategia de pruebas
 
 - **Fecha:** 04/12/2026.
@@ -250,14 +284,95 @@ El responsable ha revisado el contenido. El uso de IA no sustituye la revisión 
 ### Uso de IA
 Se ha utilizado un agente de IA siguiendo la plantilla `agente.md` para implementar, integrar y probar el caso de uso CU20 en una rama y PR independiente.
 
-## D-030 · Configuración de protocolos clínicos y técnicos (CU21)
-- **Fecha:** 08/12/2026 · **Responsable:** Javier Herreros Pinilla
-- **Contexto:** el actor Administrador necesita configurar protocolos clínicos y técnicos asociados a tipos de prueba (`RF21`/`CU21`) siguiendo la plantilla `agente.md`, integrado con la autenticación común (`CU01`) y la auditoría (`CU25`), con versionado de módulos `1.2.0 → 1.3.0` en `servidor` y `cliente` (manteniendo `0.1.0` en `pom.xml` raíz y `<parent>`) y PR independiente.
-- **Decisión:** implementar `Protocolo` con versionado incremental al actualizar, `RepositorioProtocolos` en memoria, `ServicioProtocolos` sincronizado con predicado inyectable `existeTipoPrueba`, `ProtocolosHttpHandler` (`/api/protocolos`) protegido con `AutorizadorProtocolos.porSesion(AutenticadorSesion)` para `Rol.ADMINISTRADOR` y conectado a `ServicioAuditoria`, y `ClienteProtocolosHttp` (`AutoCloseable`) en `cliente.cu21`, registrado en `ServidorHTTP` y `AplicacionServidor`.
-- **Alternativas:** acoplar directamente `ServicioProtocolos` a `RepositorioTiposPrueba` dentro de la misma PR.
-- **Motivo:** permitir la integración independiente de `CU21` respecto a `CU20` respetando `agente.md` y la arquitectura existente (`D-004`, `D-005`, `D-006`, `D-025`, `D-028`).
-- **Consecuencias:** incremento de versión de módulos `1.2.0 → 1.3.0` en `servidor` y `cliente` (manteniendo `0.1.0` en `pom.xml` raíz y `<parent>`); almacenamiento volátil en memoria.
+## D-030 · Activación obligatoria del umbral de cobertura de JaCoCo
+
+- **Fecha:** 08/12/2026.
+- **Responsable:** Fernando Gallego López.
+- **Iteración:** IT7 — Construcción.
+- **Issue:** #86.
+- **Contexto:** la profesora solicita que el CI falle cuando no se alcance el mínimo del 75 % de cobertura de líneas por módulo.
+- **Decisión:** modificar haltOnFailure de false a true en la configuración de JaCoCo del pom.xml raíz, manteniendo el umbral mínimo en 0.75 y el contador LINE.
+- **Alternativas:** mantener la comprobación como advertencia o establecerla como requisito obligatorio.
+- **Motivo:** garantizar el cumplimiento del requisito RNF-CAL-03 e impedir la integración de cambios que incumplan el umbral de cobertura.
+- **Consecuencias:** Maven y GitHub Actions deberán fallar cuando un módulo no alcance la cobertura mínima exigida.
+- **Versionado:** cambio de configuración que no modifica las versiones de los módulos.
+- **Validación prevista:** ejecutar mvn -B clean verify y comprobar los resultados de ambos módulos y del CI.
+- **Trazabilidad:** D-026, D-028, issue #76 e issue #86.
+- - **Validación realizada:** ejecución de mvn -B clean verify el 08/12/2026 sobre la rama chore/jacoco-cobertura-obligatoria. BUILD SUCCESS, 501 pruebas superadas (428 del servidor y 73 del cliente), cero fallos, errores y pruebas omitidas. Ambos módulos superan el control obligatorio de cobertura de líneas del 75 %.
+- **Estado:** implementado y verificado localmente. Pendiente de revisión, CI y fusión mediante Pull Request.
 
 ### Uso de IA
-Se ha utilizado un agente de IA siguiendo la plantilla `agente.md` para implementar, integrar y probar el caso de uso CU21 en una rama y PR independiente.
 
+Se ha utilizado ChatGPT como apoyo para revisar la configuración existente de JaCoCo, preparar la modificación y documentar la decisión. El responsable revisará el cambio y comprobará los resultados reales de Maven.
+
+---
+
+## D-031 · Configuración de horarios operativos (CU22 / RF22)
+
+- **Contexto:** Tras la línea base de `develop`, se implementa de forma aislada en su propia rama y Pull Request el caso de uso **CU22 (Configurar horarios)** para el actor **Administrador**, siguiendo la plantilla común `agente.md` y manteniendo la versión de módulos de `develop` (`1.2.0`) hasta el cierre de IT3 conforme a `D-027`.
+- **Decisión:**
+  1. Modelar `HorarioOperativo` y `TipoRecursoHorario` (`SALA`, `EQUIPO`, `MEDICO`) con validación de franja (`horaInicio < horaFin`) y duración de hueco en `[1, 1440]`.
+  2. Proteger concurrencia mediante `ConcurrentHashMap` con copias defensivas en `RepositorioHorariosMemoria` y sincronización en `ServicioHorarios` para evitar altas o reactivaciones simultáneas con id duplicado o solapamiento horario (`409`).
+  3. Integrar `RepositorioHorarios` con `ServicioAgendas` manteniendo el constructor previo y añadiendo `consultarDisponibilidadConHorarios(...)`, de modo que las agendas médicas respeten las franjas activas del médico sin romper los casos de uso existentes.
+  4. Exponer `/api/horarios` restringido a `Rol.ADMINISTRADOR` vía `AutenticadorSesion`, registrando auditoría en `ServicioAuditoria` y proporcionando `ClienteHorariosHttp` respaldado por pruebas unitarias, de concurrencia, de diseño/parametrizadas, de contrato HTTP y de integración real con login.
+- **Prompt utilizado:** Reimplementación de CU20, CU21 y CU22 en ramas/PR independientes según la wiki del proyecto, `agente.md` y normativa de versionado del equipo (`D-027`, con revisión responsable y verificación Maven/JaCoCo).
+
+
+## D-032 · Configuración del orden de prioridades de citación (CU23)
+- **Fecha:** 09/12/2026.
+- **Iteración:** IT3 — Construcción.
+- **Responsable:** Ainhoa.
+- **Issues:** #91 (servidor) y #92 (cliente).
+- **Acta:** [Acta de asignación de IT3 (08/12/2026)](https://github.com/FernandoGL05/ISO26-ISO2-3B1.01/wiki/Actas-de-reuniones)
+
+- **Contexto:** RF23 requiere configurar políticas de citación y prioridades. El sistema ya utiliza las prioridades `URGENTE`, `PREFERENTE` y `ORDINARIA`, y actualmente su orden está fijado en el código de la lista de espera.
+
+- **Decisión:**
+  1. Mantener una única configuración global con las tres prioridades existentes; no se podrán crear ni eliminar categorías.
+  2. Permitir consultar y actualizar su orden mediante `GET /api/politicas-citacion` y `PUT /api/politicas-citacion`.
+  3. Inicializarla con el orden actual: `URGENTE`, `PREFERENTE`, `ORDINARIA`. La actualización debe incluir cada prioridad exactamente una vez.
+  4. Aplicar el orden configurado al seleccionar la siguiente entrada de la lista de espera; mantener la antigüedad como criterio de desempate. Los cambios no alteran prioridades ya asignadas ni citas existentes.
+  5. Proteger las operaciones para el rol `ADMINISTRADOR` mediante la sesión común y registrar los cambios en la auditoría de CU25.
+  6. Mantener la configuración en memoria, siguiendo el patrón del proyecto.
+
+- **Alternativas:** permitir prioridades arbitrarias o reglas distintas por tipo de prueba; se descartan en este incremento porque no están concretadas en el enunciado y requieren ampliar los flujos que usan las prioridades.
+- **Consecuencias:** el cambio debe integrarse con la selección de la lista de espera de CU18; si la configuración no se conecta a esa selección, no tendrá efecto funcional. Se mantendrá el comportamiento actual por defecto.
+
+- **Trazabilidad:** D-025, D-027, D-028, issues #91 y #92.
+## D-033 · Gestión de agendas diarias (CU17)
+- **Fecha:** 09/12/2026.
+- **Iteración:** IT3 — Elaboración (último caso de uso de la iteración).
+- **Responsable:** Ernesto Morales Mora.
+- **Issues:** #94 (servidor) y #95 (cliente).
+- **Acta:** [Acta de asignación de IT3 (08/12/2026)](https://github.com/FernandoGL05/ISO26-ISO2-3B1.01/wiki/Actas-de-reuniones)
+
+- **Contexto:** RF17 requiere que Admisión gestione las agendas diarias de los médicos. Desde CU22 los horarios operativos de cada médico (franjas por día de la semana y duración de los huecos) ya se configuran en el sistema, y las citas se guardan en el repositorio común de citas. La rama `feature/CU17-agendas-diarias` (22/11) creaba agendas y huecos a mano, lo que duplicaría la configuración de CU22 y no tenía en cuenta las citas.
+
+- **Decisión:**
+  1. La agenda diaria no se crea a mano: se **genera** a partir de los horarios activos del médico para ese día de la semana (CU22), dividiendo cada franja en huecos de la duración configurada.
+  2. Cada hueco tiene un estado: `OCUPADO` si tiene una cita no cancelada del médico (si la cita no tiene duración, ocupa la del hueco), `BLOQUEADO` si Admisión ha bloqueado la franja y `LIBRE` en otro caso. La cita tiene prioridad sobre el bloqueo.
+  3. Admisión gestiona la agenda **bloqueando franjas** (ausencias, reuniones, averías) y **anulando bloqueos**. Una franja solo se puede bloquear si está dentro de un horario activo de ese día, la fecha es hoy o posterior, no se solapa con otro bloqueo activo y no tiene citas: las citas deben reprogramarse antes (CU16). El motivo es obligatorio (máximo 200 caracteres).
+  4. API `/api/agendas/diarias` (`GET ?medicoId=&fecha=`, `POST /bloqueos`, `GET /bloqueos/{id}`, `POST /bloqueos/{id}/anulacion`), protegida para el rol `ADMISION` con la sesión común (CU01) y con auditoría de cada operación y de los accesos denegados (CU25).
+  5. Cliente `ClienteAgendasDiariasHttp` en `cliente.cu17`. Bloqueos en memoria, siguiendo el patrón del proyecto.
+  6. Como es el último caso de uso de IT3 (CU22 y CU23 ya integrados), el PR sube cliente y servidor de 1.2.0 a 1.3.0 (D-027).
+
+- **Alternativas:** mantener la rama del 22/11 (agendas y huecos creados a mano) o incorporar a la agenda la edición de los horarios; se descartan porque duplican CU22. Se abandona la rama `feature/CU17-agendas-diarias` y se rehace el caso de uso sobre develop.
+- **Consecuencias:** los bloqueos todavía no los tienen en cuenta la consulta de disponibilidad (CU11) ni la asignación de citas (CU02, CU16) y de la lista de espera (CU18); queda pendiente conectarlos cuando se integre CU16. Los bloqueos se pierden al reiniciar el servidor.
+
+- **Pruebas:** diseño en `docs/pruebas/CU17-diseno-pruebas.md` (casos CP-CU17-01 a 42) y `CU17AgendasDiariasParametrizadaTest`; además, pruebas de dominio, servicio, API, cliente e integración con el servidor real.
+
+- **Trazabilidad:** D-004, D-005, D-006, D-025, D-027, D-028, D-031, issues #94 y #95.
+
+### Uso de IA
+Se utilizó Claude para analizar el código existente de CU11, CU22 y CU23, proponer el diseño (agenda generada desde los horarios en lugar de huecos manuales), implementar el caso de uso, diseñar las pruebas y comprobar que detectan defectos introducidos a propósito. Ernesto revisó el diseño, los resultados esperados según RF17 y ejecutó `mvn -B clean verify`.
+
+## D-034 · Configuración de protocolos clínicos y técnicos (CU21)
+- **Fecha:** 10/12/2026 · **Responsable:** Javier Herreros Pinilla · **Issues:** #66 y #72
+- **Contexto:** el actor Administrador necesita configurar protocolos clínicos y técnicos asociados a tipos de prueba (`RF21`/`CU21`) siguiendo la plantilla `agente.md`, integrado con la autenticación común (`CU01`), el catálogo real de tipos de prueba (`CU20`) y la auditoría (`CU25`). Tras cerrar IT4 (`1.4.0`), queda pendiente `CU10` en IT5, por lo que conforme a `D-027` este PR mantiene las versiones de `develop` (`0.2.0-SNAPSHOT` / `1.4.0`) hasta el PR que cierre IT5 (`1.5.0`).
+- **Decisión:** implementar `Protocolo` con versionado incremental al actualizar, `RepositorioProtocolos` en memoria, `ServicioProtocolos` sincronizado conectado en `AplicacionServidor` mediante `id -> repositorioTiposPrueba.buscarPorId(id).isPresent()` con el catálogo de `CU20`, `ProtocolosHttpHandler` (`/api/protocolos`) protegido con `AutorizadorProtocolos.porSesion(AutenticadorSesion)` para `Rol.ADMINISTRADOR` y conectado a `ServicioAuditoria`, y `ClienteProtocolosHttp` (`AutoCloseable`) en `cliente.cu21`, registrado en `ServidorHTTP` y `AplicacionServidor`.
+- **Alternativas:** mantener el predicado genérico sin validar contra `RepositorioTiposPruebaMemoria` o subir prematuramente a `1.5.0` antes del cierre completo de IT5.
+- **Motivo:** garantizar la integración efectiva entre `CU21` y `CU20` en `develop` respetando `D-027` ("solo el PR que cierra la iteración sube la versión") y el resto de decisiones arquitectónicas (`D-004`, `D-005`, `D-006`, `D-025`, `D-028`, `D-029`, `D-030`).
+- **Consecuencias:** se mantienen intactos `pom.xml` (`0.2.0-SNAPSHOT`), `servidor/pom.xml` (`1.4.0`) y `cliente/pom.xml` (`1.4.0`) respecto a `develop`; las pruebas de integración crean primero un tipo de prueba real de `CU20` antes de configurar el protocolo; almacenamiento volátil en memoria.
+
+### Uso de IA
+Se ha utilizado un agente de IA siguiendo la plantilla `agente.md` para implementar, integrar con `CU20`, diseñar y parametrizar pruebas y actualizar la PR `#60` con `develop`.
