@@ -20,6 +20,16 @@ public final class RepositorioPrescripcionesDiagnosticasMemoria
     }
 
     @Override
+    public void actualizar(SolicitudPruebaDiagnostica solicitud) {
+        if (solicitud == null) {
+            throw new IllegalArgumentException("La solicitud no puede ser nula");
+        }
+        if (solicitudes.replace(solicitud.getId(), solicitud) == null) {
+            throw new java.util.NoSuchElementException("Solicitud no encontrada");
+        }
+    }
+
+    @Override
     public Optional<SolicitudPruebaDiagnostica> buscarPorId(String id) {
         validarIdentificador(id, "id");
         return Optional.ofNullable(solicitudes.get(id));
