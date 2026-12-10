@@ -3,6 +3,7 @@ package es.uclm.esi.iso2.B101.servidor.servicio;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -210,41 +211,37 @@ public class ServicioGestionCitas {
             LocalDateTime inicio,
             LocalDateTime fin) {
         LocalDateTime inicioTramo = inicio;
-        while (!inicioTramo.isAfter(fin)
-                    && inicioTramo.isBefore(fin)) {
+        while (inicioTramo.isBefore(fin)) {
             LocalDateTime finTramo;
             if (inicioTramo.toLocalDate().equals(fin.toLocalDate())) {
-                    finTramo = fin;
+                finTramo = fin;
             } else {
-                    finTramo = inicioTramo.toLocalDate()
-                            .atTime(java.time.LocalTime.of(23, 59));
+                finTramo = inicioTramo.toLocalDate()
+                        .atTime(LocalTime.of(23, 59));
             }
 
             LocalDateTime inicioDelTramo = inicioTramo;
             boolean contenido = repositorioHorarios
-                        .buscarPorRecurso(TipoRecursoHorario.MEDICO, medicoId)
-                        .stream()
-                        .filter(HorarioOperativo::isActivo)
-                        .filter(h -> h.getDiaSemana()
-                                == inicioDelTramo.getDayOfWeek())
-                        .anyMatch(h ->
-                                !inicioDelTramo.toLocalTime()
-                                        .isBefore(h.getHoraInicio())
-                                && !finTramo.toLocalTime()
-                                        .isAfter(h.getHoraFin()));
+                    .buscarPorRecurso(TipoRecursoHorario.MEDICO, medicoId)
+                    .stream()
+                    .filter(HorarioOperativo::isActivo)
+                    .filter(h -> h.getDiaSemana()
+                            == inicioDelTramo.getDayOfWeek())
+                    .anyMatch(h ->
+                            !inicioDelTramo.toLocalTime()
+                                    .isBefore(h.getHoraInicio())
+                            && !finTramo.toLocalTime()
+                                    .isAfter(h.getHoraFin()));
 
             if (!contenido) {
-                    throw new IllegalStateException(
-                            "La cita no esta dentro de un horario operativo activo del medico");
+                throw new IllegalStateException(
+                        "La cita no esta dentro de un horario operativo activo del medico");
             }
 
             if (inicioTramo.toLocalDate().equals(fin.toLocalDate())) {
-                    break;
+                break;
             }
-            inicioTramo = fin.toLocalDate().equals(
-                        inicioTramo.toLocalDate().plusDays(1))
-                        ? fin.toLocalDate().atStartOfDay()
-                        : inicioTramo.toLocalDate().plusDays(1).atStartOfDay();
+            inicioTramo = inicioTramo.toLocalDate().plusDays(1).atStartOfDay();
         }
 
     }
