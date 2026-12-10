@@ -27,6 +27,15 @@ final class JsonPrescripcionesPruebas {
                 campos.get("prioridad"));
     }
 
+    static DatosCambioEstado parsearCambioEstado(String json) {
+        Map<String, String> campos = new Parser(json).leerObjeto();
+        if (!campos.containsKey("estado")
+                || !Set.of("estado", "motivo").containsAll(campos.keySet())) {
+            throw formatoInvalido();
+        }
+        return new DatosCambioEstado(campos.get("estado"), campos.get("motivo"));
+    }
+
     static String serializar(SolicitudPruebaDiagnostica solicitud) {
         return new StringBuilder("{\"id\":")
                 .append(cadena(solicitud.getId()))
@@ -38,6 +47,7 @@ final class JsonPrescripcionesPruebas {
                 .append(",\"prioridad\":").append(cadena(solicitud.getPrioridad().name()))
                 .append(",\"fecha\":").append(cadena(solicitud.getFecha().toString()))
                 .append(",\"estado\":").append(cadena(solicitud.getEstado().name()))
+                .append(",\"motivoEstado\":").append(cadena(solicitud.getMotivoEstado()))
                 .append('}')
                 .toString();
     }
@@ -96,6 +106,9 @@ final class JsonPrescripcionesPruebas {
             String indicacionClinica,
             String justificacion,
             String prioridad) {
+    }
+
+    record DatosCambioEstado(String estado, String motivo) {
     }
 
     private static final class Parser {
