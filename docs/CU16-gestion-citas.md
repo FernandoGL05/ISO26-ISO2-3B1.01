@@ -42,4 +42,6 @@ Errores HTTP: `400` para datos inválidos, fechas no válidas o parámetros de c
 
 - Las citas se conservan en memoria durante la vida del servidor.
 - La disponibilidad de CU16 considera citas existentes, horarios operativos activos del médico y bloqueos activos de agenda. Las citas y bloqueos se pierden al reiniciar el servidor.
+- Una cita debe caber entera dentro de un único horario operativo; no puede abarcar dos horarios contiguos (por ejemplo, 08:00-12:00 y 12:00-16:00).
+- Las citas que cruzan la medianoche no se comprueban contra los bloqueos del día siguiente; solo se consultan los del día de inicio.
 - El servicio comprueba que los identificadores de paciente, médico y tipo de prueba tengan contenido; no verifica su existencia ni la disponibilidad en un catálogo de pruebas.

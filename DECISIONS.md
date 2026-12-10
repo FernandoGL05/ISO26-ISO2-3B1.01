@@ -384,8 +384,8 @@ Se utilizó Claude para analizar el código existente de CU11, CU22 y CU23, prop
 - **Alternativas:** reutilizar los endpoints o la ruta de CU02, o ampliar CU02 con el contrato de CU16; se descartan para evitar mezclas de responsabilidades y conflictos de implementación entre ambos casos de uso.
 - **Consecuencias:** CU16 queda disponible como un contrato independiente para Admisión e integra los repositorios compartidos de CU22 y CU17 al asignar y reprogramar. Rechaza franjas fuera de horarios activos y franjas que solapen bloqueos activos; tampoco permite solapamientos con citas existentes del paciente o médico. Los horarios, citas y bloqueos siguen siendo datos en memoria y se pierden al reiniciar el servidor.
 
-- **Pruebas:** diseño en `docs/pruebas/CU16-diseno-pruebas.md` (casos CP-CU16-01 a CP-CU16-53) y pruebas parametrizadas de servicio, API y cliente según el patrón de IT4.
+- **Pruebas:** diseño en `docs/pruebas/CU16-diseno-pruebas.md` (casos CP-CU16-01 a CP-CU16-60) y pruebas parametrizadas de servicio, API y cliente según el patrón de IT4.
 
-- **Validación:** `mvn -B clean verify` ejecutado el 09/12/2026. BUILD SUCCESS. Cliente y servidor superan las pruebas automatizadas y las comprobaciones de cobertura configuradas en el proyecto.
+- **Validación:** `mvn -B clean verify` ejecutado el 10/12/2026. BUILD SUCCESS. Cliente y servidor superan las pruebas automatizadas y las comprobaciones de cobertura configuradas en el proyecto.
 
 - **Trazabilidad:** D-004, D-005, D-006, D-025, D-027, D-028, D-031, D-033.
