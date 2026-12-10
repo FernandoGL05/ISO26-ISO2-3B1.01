@@ -357,7 +357,7 @@ Se ha utilizado ChatGPT como apoyo para revisar la configuración existente de J
   6. Como es el último caso de uso de IT3 (CU22 y CU23 ya integrados), el PR sube cliente y servidor de 1.2.0 a 1.3.0 (D-027).
 
 - **Alternativas:** mantener la rama del 22/11 (agendas y huecos creados a mano) o incorporar a la agenda la edición de los horarios; se descartan porque duplican CU22. Se abandona la rama `feature/CU17-agendas-diarias` y se rehace el caso de uso sobre develop.
-- **Consecuencias:** los bloqueos todavía no los tienen en cuenta la consulta de disponibilidad (CU11) ni la asignación de citas (CU02, CU16) y de la lista de espera (CU18); queda pendiente conectarlos cuando se integre CU16. Los bloqueos se pierden al reiniciar el servidor.
+- **Consecuencias:** los bloqueos todavía no los tiene en cuenta la consulta de disponibilidad (CU11) ni la asignación de citas de CU02 o la lista de espera (CU18). CU16 sí se integra con los repositorios compartidos de horarios y bloqueos al asignar y reprogramar citas. Los bloqueos se pierden al reiniciar el servidor.
 
 - **Pruebas:** diseño en `docs/pruebas/CU17-diseno-pruebas.md` (casos CP-CU17-01 a 42) y `CU17AgendasDiariasParametrizadaTest`; además, pruebas de dominio, servicio, API, cliente e integración con el servidor real.
 
@@ -366,13 +366,37 @@ Se ha utilizado ChatGPT como apoyo para revisar la configuración existente de J
 ### Uso de IA
 Se utilizó Claude para analizar el código existente de CU11, CU22 y CU23, proponer el diseño (agenda generada desde los horarios en lugar de huecos manuales), implementar el caso de uso, diseñar las pruebas y comprobar que detectan defectos introducidos a propósito. Ernesto revisó el diseño, los resultados esperados según RF17 y ejecutó `mvn -B clean verify`.
 
-## D-034 · Configuración de protocolos clínicos y técnicos (CU21)
+## D-034 · Gestión de citas (CU16)
+- **Fecha:** 09/12/2026.
+- **Iteración:** IT4 — Construcción.
+- **Responsable:** Rubén Humanes de Paz
+- **Issues:** #97 (servidor) y #98 (cliente)
+- **Acta:** [Acta de asignación de IT3 (08/12/2026)](https://github.com/FernandoGL05/ISO26-ISO2-3B1.01/wiki/Actas-de-reuniones)
+
+- **Contexto:** RF16 requiere que Admisión pueda asignar, reprogramar y cancelar citas. CU02 ya dispone de funciones de gestión de citas y, para evitar solapar responsabilidades o contratos incompatibles, CU16 necesita exponer su API de forma diferenciada sin modificar ni duplicar el contrato de CU02.
+
+- **Decisión:**
+  1. Exponer las operaciones de asignación, reprogramación y cancelación de CU16 bajo `/api/gestion-citas` (`POST`, `PUT /{id}/reprogramacion` y `POST /{id}/cancelacion`). Esta ruta es distinta de la API de CU02 y permite conservar ambas responsabilidades sin conflictos de endpoints ni duplicidad de reglas.
+  2. Restringir las operaciones de CU16 exclusivamente al rol `ADMISION` mediante la sesión común de CU01. Otros roles recibirán `403 Forbidden`; una sesión ausente o inválida recibirá `401 Unauthorized`.
+  3. Comprobar disponibilidad integrada: la asignación y reprogramación validarán que la franja esté dentro de un horario operativo activo del médico, no solape un bloqueo activo de CU17 y no solape citas no canceladas del mismo paciente o médico. En la reprogramación se excluye la cita actual de su propia búsqueda de solapamientos.
+  4. Mantener la configuración de almacenamiento en memoria y reutilizar `AutenticadorSesion` (CU01) y `ServicioAuditoria` (CU25), siguiendo el patrón de los casos de uso HTTP del proyecto.
+
+- **Alternativas:** reutilizar los endpoints o la ruta de CU02, o ampliar CU02 con el contrato de CU16; se descartan para evitar mezclas de responsabilidades y conflictos de implementación entre ambos casos de uso.
+- **Consecuencias:** CU16 queda disponible como un contrato independiente para Admisión e integra los repositorios compartidos de CU22 y CU17 al asignar y reprogramar. Rechaza franjas fuera de horarios activos y franjas que solapen bloqueos activos; tampoco permite solapamientos con citas existentes del paciente o médico. Los horarios, citas y bloqueos siguen siendo datos en memoria y se pierden al reiniciar el servidor.
+
+- **Pruebas:** diseño en `docs/pruebas/CU16-diseno-pruebas.md` (casos CP-CU16-01 a CP-CU16-60) y pruebas parametrizadas de servicio, API y cliente según el patrón de IT4.
+
+- **Validación:** `mvn -B clean verify` ejecutado el 10/12/2026. BUILD SUCCESS. Cliente y servidor superan las pruebas automatizadas y las comprobaciones de cobertura configuradas en el proyecto.
+
+- **Trazabilidad:** D-004, D-005, D-006, D-025, D-027, D-028, D-031, D-033.
+
+## D-035 · Configuración de protocolos clínicos y técnicos (CU21)
 - **Fecha:** 10/12/2026 · **Responsable:** Javier Herreros Pinilla · **Issues:** #66 y #72
 - **Contexto:** el actor Administrador necesita configurar protocolos clínicos y técnicos asociados a tipos de prueba (`RF21`/`CU21`) siguiendo la plantilla `agente.md`, integrado con la autenticación común (`CU01`), el catálogo real de tipos de prueba (`CU20`) y la auditoría (`CU25`). Tras cerrar IT4 (`1.4.0`), queda pendiente `CU10` en IT5, por lo que conforme a `D-027` este PR mantiene las versiones de `develop` (`0.2.0-SNAPSHOT` / `1.4.0`) hasta el PR que cierre IT5 (`1.5.0`).
 - **Decisión:** implementar `Protocolo` con versionado incremental al actualizar, `RepositorioProtocolos` en memoria, `ServicioProtocolos` sincronizado conectado en `AplicacionServidor` mediante `id -> repositorioTiposPrueba.buscarPorId(id).isPresent()` con el catálogo de `CU20`, `ProtocolosHttpHandler` (`/api/protocolos`) protegido con `AutorizadorProtocolos.porSesion(AutenticadorSesion)` para `Rol.ADMINISTRADOR` y conectado a `ServicioAuditoria`, y `ClienteProtocolosHttp` (`AutoCloseable`) en `cliente.cu21`, registrado en `ServidorHTTP` y `AplicacionServidor`.
 - **Alternativas:** mantener el predicado genérico sin validar contra `RepositorioTiposPruebaMemoria` o subir prematuramente a `1.5.0` antes del cierre completo de IT5.
-- **Motivo:** garantizar la integración efectiva entre `CU21` y `CU20` en `develop` respetando `D-027` ("solo el PR que cierra la iteración sube la versión") y el resto de decisiones arquitectónicas (`D-004`, `D-005`, `D-006`, `D-025`, `D-028`, `D-029`, `D-030`).
+- **Motivo:** garantizar la integración efectiva entre `CU21` y `CU20` en `develop` respetando `D-027` ("solo el PR que cierra la iteración sube la versión") y el resto de decisiones arquitectónicas (`D-004`, `D-005`, `D-006`, `D-025`, `D-028`, `D-029`, `D-030`, `D-034`).
 - **Consecuencias:** se mantienen intactos `pom.xml` (`0.2.0-SNAPSHOT`), `servidor/pom.xml` (`1.4.0`) y `cliente/pom.xml` (`1.4.0`) respecto a `develop`; las pruebas de integración crean primero un tipo de prueba real de `CU20` antes de configurar el protocolo; almacenamiento volátil en memoria.
 
 ### Uso de IA
-Se ha utilizado un agente de IA siguiendo la plantilla `agente.md` para implementar, integrar con `CU20`, diseñar y parametrizar pruebas y actualizar la PR `#60` con `develop`.
+Se ha utilizado un agente de IA siguiendo la plantilla `agente.md` para implementar, integrar con `CU20`, añadir los diagramas de análisis y diseño, diseñar y parametrizar pruebas y actualizar la PR `#60` con `develop`.

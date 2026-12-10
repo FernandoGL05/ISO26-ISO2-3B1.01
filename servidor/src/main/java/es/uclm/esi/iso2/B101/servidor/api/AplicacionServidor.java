@@ -244,6 +244,8 @@ public class AplicacionServidor {
 
         RepositorioHorariosMemoria repositorioHorarios =
                 new RepositorioHorariosMemoria();
+        RepositorioBloqueosAgendaMemoria repositorioBloqueosAgenda =
+                new RepositorioBloqueosAgendaMemoria();
         ServicioHorarios servicioHorarios =
                 new ServicioHorarios(repositorioHorarios);
 
@@ -350,6 +352,8 @@ public class AplicacionServidor {
         ServicioGestionCitas servicioGestionCitas =
                 new ServicioGestionCitas(
                         repositorioCitas,
+                        repositorioHorarios,
+                        repositorioBloqueosAgenda,
                         relojAutenticacion.withZone(ZoneId.systemDefault()));
         servidor.registrarGestionCitas(
                 servicioGestionCitas,
@@ -371,7 +375,7 @@ public class AplicacionServidor {
                 new ServicioAgendasDiarias(
                         repositorioHorarios,
                         repositorioCitas,
-                        new RepositorioBloqueosAgendaMemoria(),
+                        repositorioBloqueosAgenda,
                         Clock.systemDefaultZone());
         servidor.registrarAgendasDiarias(
                 servicioAgendasDiarias,

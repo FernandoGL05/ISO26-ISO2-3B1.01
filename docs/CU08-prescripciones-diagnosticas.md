@@ -46,6 +46,56 @@ flowchart TD
 
 El flujo representa las decisiones funcionales principales de CU08; no enumera todos los errores técnicos HTTP. No se generan citas ni prescripciones periódicas en este flujo.
 
+### Diagrama de clases de análisis
+
+Modelo conceptual de CU08 con clases de frontera, control y entidad. Representa las responsabilidades funcionales y las relaciones del dominio, sin imponer clases Java, HTTP ni mecanismos de persistencia.
+
+```mermaid
+classDiagram
+    direction TB
+    class InterfazPrescripciones {
+        <<boundary>>
+        introducirDatos()
+        solicitarListado()
+        solicitarDetalle()
+        mostrarResultado()
+    }
+    class GestionPrescripciones {
+        <<control>>
+        crearPrescripcion()
+        consultarSolicitudesPropias()
+        consultarDetallePropio()
+        comprobarAutorizacion()
+    }
+    class Medico {
+        <<entity>>
+        identificador
+    }
+    class Paciente {
+        <<entity>>
+        identificador
+    }
+    class SolicitudPruebaDiagnostica {
+        <<entity>>
+        identificador
+        tipoPrueba
+        indicacionClinica
+        justificacion
+        prioridad
+        fecha
+        estado
+    }
+    InterfazPrescripciones --> GestionPrescripciones : solicita operaciones
+    GestionPrescripciones ..> Medico : comprueba identidad
+    GestionPrescripciones ..> Paciente : comprueba vinculo
+    GestionPrescripciones ..> SolicitudPruebaDiagnostica : crea y consulta
+    Medico "0..*" -- "0..*" Paciente : vinculo clinico
+    Medico "1" -- "0..*" SolicitudPruebaDiagnostica : prescribe
+    Paciente "1" -- "0..*" SolicitudPruebaDiagnostica : destinatario
+```
+
+Cada solicitud corresponde a un único médico propietario y a un único paciente. El médico puede crear varias solicitudes para pacientes vinculados y consultar únicamente las propias. La prioridad es ordinaria, preferente o urgente y el estado inicial es pendiente. La identidad clínica procede de CU01 y la auditoría se apoya en CU25. Las clases de frontera y control son abstracciones de análisis, no nuevas clases que deban implementarse. El tipo de prueba se representa como atributo: la integración con el catálogo de CU20 y con la gestión de pacientes de CU15 permanece pendiente de decisión.
+
 ## 2. Operaciones y contrato HTTP
 
 Todas las operaciones exigen una sesión válida mediante `Authorization: Bearer <token>` y un médico autorizado. La identidad clínica procede de la sesión, no del JSON enviado.
@@ -70,7 +120,9 @@ Errores principales: 400 `SOLICITUD_INVALIDA`; 401 `NO_AUTENTICADO`; 403 `PROHIB
 - El detalle inexistente y el ajeno producen 404 para evitar revelar la existencia de información de otro médico.
 - Las operaciones clínicas exitosas y determinados rechazos de autorización quedan registrados en CU25, sin incluir el cuerpo clínico completo ni el token.
 
-## 4. Diseño: secuencia de creación
+## 4. Diseño: secuencias de las operaciones principales
+
+### 4.1. Secuencia de creación
 
 ```mermaid
 sequenceDiagram
@@ -128,7 +180,81 @@ sequenceDiagram
     C-->>M: ResultadoHttp
 ```
 
-Se representan las operaciones principales; `JsonPrescripcionesPruebas` realiza la conversión JSON y el autorizador reutiliza la autenticación de CU01 y la asociación de identidades clínicas. El actor médico representa al usuario de la aplicación, no una clase Java de interfaz gráfica.
+Se representa la operación de creación; `JsonPrescripcionesPruebas` realiza la conversión JSON y el autorizador reutiliza la autenticación de CU01 y la asociación de identidades clínicas. El actor médico representa al usuario de la aplicación, no una clase Java de interfaz gráfica.
+
+### 4.2. Secuencia de consulta del listado
+
+```mermaid
+sequenceDiagram
+    actor M as Médico
+    participant C as ClientePrescripcionesHttp
+    participant H as PrescripcionesPruebasHttpHandler
+    participant A as AutorizadorPrescripcionesPorSesion
+    participant S as ServicioPrescripcionesDiagnosticas
+    participant R as RepositorioPrescripcionesDiagnosticas
+    participant U as ServicioAuditoria
+    M->>C: consultarSolicitudes()
+    C->>H: GET /api/prescripciones-pruebas + Bearer
+    H->>A: autenticar(cabecera)
+    A-->>H: Identidad de sesión
+    alt Sesión inválida o ausente
+        H-->>C: 401 NO_AUTENTICADO
+    else Identidad sin autorización clínica
+        H->>U: registrar rechazo
+        H-->>C: 403 PROHIBIDO
+    else Médico autorizado
+        H->>S: consultarSolicitudes(medicoId)
+        S->>R: buscarPorMedicoId(medicoId)
+        R-->>S: Solicitudes propias
+        S->>S: Ordenar por fecha descendente e id ascendente
+        S-->>H: Lista ordenada
+        H->>U: registrar consulta exitosa
+        H-->>C: 200 JSON de solicitudes
+    end
+    C-->>M: ResultadoHttp
+```
+
+Si el médico no tiene solicitudes, el resultado correcto es una lista vacía con código 200. No se consultan solicitudes de otros médicos.
+
+### 4.3. Secuencia de consulta de detalle
+
+```mermaid
+sequenceDiagram
+    actor M as Médico
+    participant C as ClientePrescripcionesHttp
+    participant H as PrescripcionesPruebasHttpHandler
+    participant A as AutorizadorPrescripcionesPorSesion
+    participant S as ServicioPrescripcionesDiagnosticas
+    participant R as RepositorioPrescripcionesDiagnosticas
+    participant U as ServicioAuditoria
+    M->>C: consultarDetalle(id)
+    C->>H: GET /api/prescripciones-pruebas/{id} + Bearer
+    H->>A: autenticar(cabecera)
+    A-->>H: Identidad de sesión
+    alt Sesión inválida o ausente
+        H-->>C: 401 NO_AUTENTICADO
+    else Identidad sin autorización clínica
+        H->>U: registrar rechazo
+        H-->>C: 403 PROHIBIDO
+    else Médico autorizado
+        H->>S: consultarDetalle(medicoId, id)
+        S->>R: buscarPorId(id)
+        R-->>S: Solicitud opcional
+        S->>S: Comprobar existencia y propiedad
+        alt Solicitud inexistente o ajena
+            S-->>H: NoSuchElementException
+            H->>U: registrar rechazo
+            H-->>C: 404 NO_ENCONTRADO
+        else Solicitud propia
+            S-->>H: Solicitud encontrada
+            H->>U: registrar consulta exitosa
+            H-->>C: 200 JSON de solicitud
+        end
+    end
+    C-->>M: ResultadoHttp
+```
+
+El detalle ajeno y el inexistente reciben la misma respuesta 404 para no revelar información de otro médico. Las secuencias de consulta muestran el flujo principal y los rechazos de acceso, no todos los errores técnicos o las validaciones locales del cliente.
 
 ## 5. Diseño: clases y dependencias
 

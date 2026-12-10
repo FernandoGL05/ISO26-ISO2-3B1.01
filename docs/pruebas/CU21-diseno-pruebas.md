@@ -83,8 +83,8 @@ Casos de límites de versión sobre `Protocolo`:
 ## e. Ejecución
 
 - **Fecha:** 2026-12-10
-- **Rama / Commit verificado:** `feature/CU21-configurar-protocolos` (sincronizada con `origin/develop` `f6ff191`)
+- **Rama / Commit verificado:** `feature/CU21-configurar-protocolos` (sincronizada con `origin/develop` `ffad8fb`)
 - **Comando:** `mvn -B clean verify`
 - **Resultado:** `BUILD SUCCESS`
-  - `servidor` (`1.4.0`): `Tests run: 688, Failures: 0, Errors: 0, Skipped: 0` (`26` casos parametrizados en `CU21ProtocolosParametrizadaTest`); JaCoCo (`233` clases): `All coverage checks have been met.`
+  - `servidor` (`1.4.0`): `Tests run: 695, Failures: 0, Errors: 0, Skipped: 0` (`26` casos parametrizados en `CU21ProtocolosParametrizadaTest`); JaCoCo (`233` clases): `All coverage checks have been met.`
   - `cliente` (`1.4.0`): `Tests run: 126, Failures: 0, Errors: 0, Skipped: 0` (incluye integración real con catálogo `CU20` en `ProtocolosIntegracionTest`); JaCoCo (`58` clases): `All coverage checks have been met.`
