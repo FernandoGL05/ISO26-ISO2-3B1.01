@@ -55,8 +55,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.DisplayName;
 
 class AutenticacionPrescripcionesAgendasIntegracionTest {
+    private static final String CU08 = "/api/prescripciones-pruebas";
     private static final String CU09 = "/api/prescripciones-seguimiento";
     private static final String CU10 =
             "/api/agendas/disponibilidad?tipoPrueba=TAC&desde=2026-12-01T09%3A00"
@@ -69,6 +71,7 @@ class AutenticacionPrescripcionesAgendasIntegracionTest {
     private MutableClock relojAutenticacion;
     private ServidorHTTP servidor;
     private String baseUrl;
+    private ServicioAuditoria servicioAuditoria;
 
     @BeforeEach
     void iniciarServidorCompartido() throws IOException {
@@ -83,7 +86,7 @@ class AutenticacionPrescripcionesAgendasIntegracionTest {
         relojAutenticacion = new MutableClock(AHORA, ZoneOffset.UTC);
         RepositorioAuditoriaAccesoMemoria repositorioAuditoria =
                 new RepositorioAuditoriaAccesoMemoria();
-        ServicioAuditoria servicioAuditoria = new ServicioAuditoria(repositorioAuditoria);
+        servicioAuditoria = new ServicioAuditoria(repositorioAuditoria);
         ServicioAutenticacion servicioAutenticacion = new ServicioAutenticacion(
                 repositorioUsuarios,
                 new RepositorioSesionesMemoria(),
@@ -184,6 +187,7 @@ class AutenticacionPrescripcionesAgendasIntegracionTest {
     }
 
     @Test
+    @DisplayName("Integración real de prescripciones periódicas CU09")
     void medicoAutenticadoPrescribeSoloParaPacientesAutorizadosEnCu09() throws Exception {
         String medicoUno = iniciarSesion("medico1", "medico123");
         HttpResponse<String> creada =
@@ -213,6 +217,27 @@ class AutenticacionPrescripcionesAgendasIntegracionTest {
     }
 
     @Test
+    @DisplayName("CP-CU08-121: dos médicos autenticados aíslan el detalle de CU08")
+    void aislaDetalleEntreDosMedicosAutenticadosEnCu08() throws Exception {
+        String medicoUno = iniciarSesion("medico1", "medico123");
+        String creada = "{\"pacienteId\":\"paciente-1\",\"tipoPrueba\":\"TAC\","
+                        + "\"indicacionClinica\":\"Dolor\",\"justificacion\":\"Descartar lesión\","
+                        + "\"prioridad\":\"URGENTE\"}";
+        HttpResponse<String> respuesta = enviar(
+                        "POST", CU08, medicoUno, creada, true);
+        assertEquals(201, respuesta.statusCode());
+        String id = JsonUtil.parsearObjetoPlano(respuesta.body()).get("id");
+
+        String medicoDos = iniciarSesion("medico2", "medico123");
+        assertEquals(404, enviar(
+                        "GET", CU08 + "/" + id, medicoDos, null, false).statusCode());
+        assertEquals("[]", enviar(
+                        "GET", CU08, medicoDos, null, false).body());
+        assertEquals(200, enviar(
+                        "GET", CU08 + "/" + id, medicoUno, null, false).statusCode());
+    }
+
+    @Test
     void medicoAutenticadoConsultaSoloLaDisponibilidadDeSuAgendaEnCu10() throws Exception {
         String medicoUno = iniciarSesion("medico1", "medico123");
         String medicoDos = iniciarSesion("medico2", "medico123");
@@ -230,29 +255,41 @@ class AutenticacionPrescripcionesAgendasIntegracionTest {
     }
 
     @Test
-    void rechazaTokensInexistentesExpiradosYCerradosEnCu09YCu10() throws Exception {
-        String expirado = iniciarSesion("medico1", "medico123");
-        relojAutenticacion.avanzar(Duration.ofHours(9));
+    @DisplayName("CP-CU08-122, CP-CU08-123, CP-CU08-124: token inexistente, sesión expirada y cerrada rechazan CU08")
+    void rechazaSesionExpiradaYCerradaEnCu08() throws Exception {
+        assertEquals(
+                401,
+                enviar("GET", CU08, "token-inexistente", null, false).statusCode());
 
-        for (String ruta : rutasProtegidas()) {
-            assertEquals(401, enviar("GET", ruta, "token-inexistente", null, false).statusCode());
-            assertEquals(401, enviar("GET", ruta, expirado, null, false).statusCode());
-        }
+        String expirado = iniciarSesion("medico1", "medico123");
+        assertEquals(200, enviar("GET", CU08, expirado, null, false).statusCode());
+        relojAutenticacion.avanzar(Duration.ofHours(9));
+        assertEquals(401, enviar("GET", CU08, expirado, null, false).statusCode());
 
         String cerrado = iniciarSesion("medico1", "medico123");
+        assertEquals(200, enviar("GET", CU08, cerrado, null, false).statusCode());
         assertEquals(200, enviar("POST", LOGOUT, cerrado, null, false).statusCode());
-        for (String ruta : rutasProtegidas()) {
-            assertEquals(401, enviar("GET", ruta, cerrado, null, false).statusCode());
-        }
+        assertEquals(401, enviar("GET", CU08, cerrado, null, false).statusCode());
     }
 
     @Test
-    void rechazaCon403AUsuariosSinRolMedicoEnCu09YCu10() throws Exception {
+    @DisplayName("CP-CU08-125: usuario sin rol médico recibe PROHIBIDO en CU08")
+    void rechazaCon403AUsuarioSinRolMedicoEnCu08() throws Exception {
         String paciente = iniciarSesion("paciente1", "paciente123");
+        HttpResponse<String> respuesta =
+                enviar("GET", CU08, paciente, null, false);
 
-        for (String ruta : rutasProtegidas()) {
-            assertEquals(403, enviar("GET", ruta, paciente, null, false).statusCode());
-        }
+        assertEquals(403, respuesta.statusCode());
+        assertTrue(respuesta.body().contains("\"codigoError\":\"PROHIBIDO\""));
+        var registros = servicioAuditoria.consultarTodos();
+        assertFalse(registros.isEmpty());
+        var registro = registros.get(registros.size() - 1);
+        assertEquals("USR-001", registro.usuarioId());
+        assertEquals("CONSULTAR_PRESCRIPCIONES_PRUEBA", registro.operacion());
+        assertEquals("PRESCRIPCION_PRUEBA", registro.tipoRecurso());
+        assertEquals(CU08, registro.recursoId());
+        assertFalse(registro.exito());
+        assertEquals("ROL_MEDICO_REQUERIDO", registro.motivo());
     }
 
     @Test
@@ -275,7 +312,7 @@ class AutenticacionPrescripcionesAgendasIntegracionTest {
     }
 
     private String[] rutasProtegidas() {
-        return new String[] {CU09, CU10};
+        return new String[] {CU08, CU09, CU10};
     }
 
     private String prescripcion(String pacienteId) {

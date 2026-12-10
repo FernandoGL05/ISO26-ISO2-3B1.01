@@ -17,6 +17,7 @@ import java.util.NoSuchElementException;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.DisplayName;
 
 class ServicioPrescripcionesDiagnosticasTest {
     private static final LocalDateTime FECHA = LocalDateTime.of(2026, 11, 22, 9, 30);
@@ -36,6 +37,7 @@ class ServicioPrescripcionesDiagnosticasTest {
     }
 
     @Test
+    @DisplayName("CP-CU08-01, CP-CU08-02, CP-CU08-03, CP-CU08-19, CP-CU08-41: crea con fecha, estado y prioridades")
     void creaConFechaControladaEstadoPendienteYCadaPrioridad() {
         for (PrioridadPrueba prioridad : PrioridadPrueba.values()) {
             SolicitudPruebaDiagnostica solicitud =
@@ -49,6 +51,7 @@ class ServicioPrescripcionesDiagnosticasTest {
     }
 
     @Test
+    @DisplayName("CP-CU08-20,21,26,27: política, aislamiento y detalle")
     void aplicaPoliticaAntesDeGuardarYNoExponeSolicitudesDeOtroMedico() {
         servicio.prescribir("medico-1", "paciente-1", "TAC", "Dolor", "Indicación", PrioridadPrueba.URGENTE);
         assertThrows(
@@ -62,6 +65,7 @@ class ServicioPrescripcionesDiagnosticasTest {
     }
 
     @Test
+    @DisplayName("CP-CU08-23,25,28,31: orden, consulta y validación")
     void listaDeFormaDeterministaYValidaIdentificadores() {
         SolicitudPruebaDiagnostica primera =
                 servicio.prescribir("medico-1", "p-1", "TAC", "A", "B", PrioridadPrueba.ORDINARIA);
