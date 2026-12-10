@@ -365,3 +365,27 @@ Se ha utilizado ChatGPT como apoyo para revisar la configuración existente de J
 
 ### Uso de IA
 Se utilizó Claude para analizar el código existente de CU11, CU22 y CU23, proponer el diseño (agenda generada desde los horarios en lugar de huecos manuales), implementar el caso de uso, diseñar las pruebas y comprobar que detectan defectos introducidos a propósito. Ernesto revisó el diseño, los resultados esperados según RF17 y ejecutó `mvn -B clean verify`.
+
+## D-034 · Gestión de citas (CU16)
+- **Fecha:** 09/12/2026.
+- **Iteración:** IT4 — Construcción.
+- **Responsable:** Rubén Humanes de Paz
+- **Issues:** #97 (servidor) y #98 (cliente)
+- **Acta:** [Acta de asignación de IT3 (08/12/2026)](https://github.com/FernandoGL05/ISO26-ISO2-3B1.01/wiki/Actas-de-reuniones)
+
+- **Contexto:** RF16 requiere que Admisión pueda asignar, reprogramar y cancelar citas. CU02 ya dispone de funciones de gestión de citas y, para evitar solapar responsabilidades o contratos incompatibles, CU16 necesita exponer su API de forma diferenciada sin modificar ni duplicar el contrato de CU02.
+
+- **Decisión:**
+  1. Exponer las operaciones de asignación, reprogramación y cancelación de CU16 bajo `/api/gestion-citas` (`POST`, `PUT /{id}/reprogramacion` y `POST /{id}/cancelacion`). Esta ruta es distinta de la API de CU02 y permite conservar ambas responsabilidades sin conflictos de endpoints ni duplicidad de reglas.
+  2. Restringir las operaciones de CU16 exclusivamente al rol `ADMISION` mediante la sesión común de CU01. Otros roles recibirán `403 Forbidden`; una sesión ausente o inválida recibirá `401 Unauthorized`.
+  3. Mantener la disponibilidad limitada a las citas del repositorio común: la asignación y reprogramación comprobarán solapamientos entre citas no canceladas del mismo paciente o médico, excluyendo la cita reprogramada de su propia búsqueda.
+  4. Mantener la configuración de almacenamiento en memoria y reutilizar `AutenticadorSesion` (CU01) y `ServicioAuditoria` (CU25), siguiendo el patrón de los casos de uso HTTP del proyecto.
+
+- **Alternativas:** reutilizar los endpoints o la ruta de CU02, o ampliar CU02 con el contrato de CU16; se descartan para evitar mezclas de responsabilidades y conflictos de implementación entre ambos casos de uso.
+- **Consecuencias:** CU16 queda disponible como un contrato independiente para Admisión, pero conserva limitaciones en esta integración: no consulta los horarios operativos configurados en CU22 ni los bloqueos de agenda gestionados por CU17 al comprobar disponibilidad. CU16 solo tendrá en cuenta citas existentes y no podrá sustituir la gestión de horarios o bloqueos.
+
+- **Pruebas:** diseño en `docs/pruebas/CU16-diseno-pruebas.md` (casos CP-CU16-01 a CP-CU16-53) y pruebas parametrizadas de servicio, API y cliente según el patrón de IT4.
+
+- **Validación:** `mvn -B clean verify` ejecutado el 09/12/2026. BUILD SUCCESS. Cliente y servidor superan las pruebas automatizadas y las comprobaciones de cobertura configuradas en el proyecto.
+
+- **Trazabilidad:** D-004, D-005, D-006, D-025, D-027, D-028, D-031, D-033.
