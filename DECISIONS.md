@@ -357,7 +357,7 @@ Se ha utilizado ChatGPT como apoyo para revisar la configuración existente de J
   6. Como es el último caso de uso de IT3 (CU22 y CU23 ya integrados), el PR sube cliente y servidor de 1.2.0 a 1.3.0 (D-027).
 
 - **Alternativas:** mantener la rama del 22/11 (agendas y huecos creados a mano) o incorporar a la agenda la edición de los horarios; se descartan porque duplican CU22. Se abandona la rama `feature/CU17-agendas-diarias` y se rehace el caso de uso sobre develop.
-- **Consecuencias:** los bloqueos todavía no los tienen en cuenta la consulta de disponibilidad (CU11) ni la asignación de citas (CU02, CU16) y de la lista de espera (CU18); queda pendiente conectarlos cuando se integre CU16. Los bloqueos se pierden al reiniciar el servidor.
+- **Consecuencias:** los bloqueos todavía no los tiene en cuenta la consulta de disponibilidad (CU11) ni la asignación de citas de CU02 o la lista de espera (CU18). CU16 sí se integra con los repositorios compartidos de horarios y bloqueos al asignar y reprogramar citas. Los bloqueos se pierden al reiniciar el servidor.
 
 - **Pruebas:** diseño en `docs/pruebas/CU17-diseno-pruebas.md` (casos CP-CU17-01 a 42) y `CU17AgendasDiariasParametrizadaTest`; además, pruebas de dominio, servicio, API, cliente e integración con el servidor real.
 
@@ -378,11 +378,11 @@ Se utilizó Claude para analizar el código existente de CU11, CU22 y CU23, prop
 - **Decisión:**
   1. Exponer las operaciones de asignación, reprogramación y cancelación de CU16 bajo `/api/gestion-citas` (`POST`, `PUT /{id}/reprogramacion` y `POST /{id}/cancelacion`). Esta ruta es distinta de la API de CU02 y permite conservar ambas responsabilidades sin conflictos de endpoints ni duplicidad de reglas.
   2. Restringir las operaciones de CU16 exclusivamente al rol `ADMISION` mediante la sesión común de CU01. Otros roles recibirán `403 Forbidden`; una sesión ausente o inválida recibirá `401 Unauthorized`.
-  3. Mantener la disponibilidad limitada a las citas del repositorio común: la asignación y reprogramación comprobarán solapamientos entre citas no canceladas del mismo paciente o médico, excluyendo la cita reprogramada de su propia búsqueda.
+  3. Comprobar disponibilidad integrada: la asignación y reprogramación validarán que la franja esté dentro de un horario operativo activo del médico, no solape un bloqueo activo de CU17 y no solape citas no canceladas del mismo paciente o médico. En la reprogramación se excluye la cita actual de su propia búsqueda de solapamientos.
   4. Mantener la configuración de almacenamiento en memoria y reutilizar `AutenticadorSesion` (CU01) y `ServicioAuditoria` (CU25), siguiendo el patrón de los casos de uso HTTP del proyecto.
 
 - **Alternativas:** reutilizar los endpoints o la ruta de CU02, o ampliar CU02 con el contrato de CU16; se descartan para evitar mezclas de responsabilidades y conflictos de implementación entre ambos casos de uso.
-- **Consecuencias:** CU16 queda disponible como un contrato independiente para Admisión, pero conserva limitaciones en esta integración: no consulta los horarios operativos configurados en CU22 ni los bloqueos de agenda gestionados por CU17 al comprobar disponibilidad. CU16 solo tendrá en cuenta citas existentes y no podrá sustituir la gestión de horarios o bloqueos.
+- **Consecuencias:** CU16 queda disponible como un contrato independiente para Admisión e integra los repositorios compartidos de CU22 y CU17 al asignar y reprogramar. Rechaza franjas fuera de horarios activos y franjas que solapen bloqueos activos; tampoco permite solapamientos con citas existentes del paciente o médico. Los horarios, citas y bloqueos siguen siendo datos en memoria y se pierden al reiniciar el servidor.
 
 - **Pruebas:** diseño en `docs/pruebas/CU16-diseno-pruebas.md` (casos CP-CU16-01 a CP-CU16-53) y pruebas parametrizadas de servicio, API y cliente según el patrón de IT4.
 

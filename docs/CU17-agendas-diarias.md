@@ -34,5 +34,5 @@ Errores: `401` sin sesión, `403` con otro rol, `405` método no permitido.
 
 ## Limitaciones
 
-- Los bloqueos todavía no se aplican en la disponibilidad de CU11 ni en la asignación de citas (CU02, CU16) o de la lista de espera (CU18).
+- Los bloqueos todavía no se aplican en la disponibilidad de CU11 ni en la asignación de citas de CU02 o en la lista de espera (CU18). La asignación y reprogramación de CU16 sí consultan los bloqueos activos y los horarios operativos.
 - Persistencia en memoria.
