@@ -1,6 +1,7 @@
 package es.uclm.esi.iso2.B101.servidor.servicio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -16,6 +17,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.DayOfWeek;
 import java.time.ZoneOffset;
 import java.util.LinkedHashSet;
 import java.util.NoSuchElementException;
@@ -23,6 +26,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -33,8 +37,12 @@ import es.uclm.esi.iso2.B101.servidor.api.GestionCitasHttpHandler;
 import es.uclm.esi.iso2.B101.servidor.dominio.Cita;
 import es.uclm.esi.iso2.B101.servidor.dominio.EstadoCita;
 import es.uclm.esi.iso2.B101.servidor.dominio.Rol;
+import es.uclm.esi.iso2.B101.servidor.dominio.BloqueoAgenda;
+import es.uclm.esi.iso2.B101.servidor.dominio.TipoRecursoHorario;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioAuditoriaAccesoMemoria;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioBloqueosAgendaMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioCitasMemoria;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioHorariosMemoria;
 import es.uclm.esi.iso2.B101.servidor.seguridad.AutenticadorSesion.IdentidadAutenticada;
 
 /**
@@ -53,12 +61,30 @@ class CU16GestionCitasParametrizadaTest {
             LocalDateTime.of(2026, 12, 10, 11, 0);
 
     private RepositorioCitasMemoria citas;
+    private RepositorioHorariosMemoria horarios;
+    private RepositorioBloqueosAgendaMemoria bloqueos;
     private ServicioGestionCitas gestion;
 
     @BeforeEach
     void preparar() {
         citas = new RepositorioCitasMemoria();
-        gestion = new ServicioGestionCitas(citas, RELOJ);
+        horarios = new RepositorioHorariosMemoria();
+        bloqueos = new RepositorioBloqueosAgendaMemoria();
+        ServicioHorarios servicioHorarios = new ServicioHorarios(horarios);
+        for (DayOfWeek dia : DayOfWeek.values()) {
+            servicioHorarios.configurarHorario(
+                    "H-CU16-" + dia,
+                    TipoRecursoHorario.MEDICO,
+                    "medico-1",
+                    dia,
+                    LocalTime.of(0, 0),
+                    LocalTime.of(23, 59),
+                    30,
+                    true,
+                    "");
+        }
+        gestion = new ServicioGestionCitas(
+                citas, horarios, bloqueos, RELOJ);
     }
 
     // ---------------------------------------------------------------
@@ -261,6 +287,222 @@ class CU16GestionCitasParametrizadaTest {
                 assertTrue(citas.buscarPorId("cita-no-existe").isEmpty());
             }
         }
+    }
+
+    @Test
+    void rechazaAsignacionSinHorarioOperativoActivo() {
+        assertThrows(IllegalStateException.class, () -> gestion.asignarCita(
+                "paciente-2", "medico-sin-horario", "TAC",
+                FECHA_SOLAPAMIENTO, 30));
+
+        ServicioHorarios servicioHorarios = new ServicioHorarios(horarios);
+        servicioHorarios.configurarHorario(
+                "H-INACTIVO",
+                TipoRecursoHorario.MEDICO,
+                "medico-inactivo",
+                FECHA_SOLAPAMIENTO.getDayOfWeek(),
+                LocalTime.of(8, 0),
+                LocalTime.of(18, 0),
+                30,
+                false,
+                "");
+
+        assertThrows(IllegalStateException.class, () -> gestion.asignarCita(
+                "paciente-2", "medico-inactivo", "TAC",
+                FECHA_SOLAPAMIENTO, 30));
+        assertTrue(citas.buscarPorMedicoId("medico-inactivo").isEmpty());
+    }
+
+    @Test
+    void validaLimitesDelHorarioOperativoAlAsignar() {
+        ServicioHorarios servicioHorarios = new ServicioHorarios(horarios);
+        servicioHorarios.configurarHorario(
+                "H-LIMITES",
+                TipoRecursoHorario.MEDICO,
+                "medico-limites",
+                FECHA_SOLAPAMIENTO.getDayOfWeek(),
+                LocalTime.of(8, 0),
+                LocalTime.of(10, 0),
+                30,
+                true,
+                "");
+
+        Cita exacta = gestion.asignarCita(
+                "paciente-2", "medico-limites", "TAC",
+                FECHA_SOLAPAMIENTO.minusMinutes(180), 120);
+        assertEquals(LocalDateTime.of(2026, 12, 10, 8, 0),
+                exacta.getFechaHora());
+
+        assertThrows(IllegalStateException.class, () -> gestion.asignarCita(
+                "paciente-3", "medico-limites", "TAC",
+                FECHA_SOLAPAMIENTO.minusMinutes(210), 30));
+        assertThrows(IllegalStateException.class, () -> gestion.asignarCita(
+                "paciente-4", "medico-limites", "TAC",
+                FECHA_SOLAPAMIENTO.minusMinutes(30), 30));
+    }
+
+    @Test
+    void rechazaAsignacionDentroDeBloqueoActivoYPermiteContiguidad() {
+        ServicioHorarios servicioHorarios = new ServicioHorarios(horarios);
+        servicioHorarios.configurarHorario(
+                "H-BLOQUEOS",
+                TipoRecursoHorario.MEDICO,
+                "medico-bloqueos",
+                FECHA_SOLAPAMIENTO.getDayOfWeek(),
+                LocalTime.of(8, 0),
+                LocalTime.of(18, 0),
+                30,
+                true,
+                "");
+        bloqueos.guardar(new BloqueoAgenda(
+                "BLQ-1",
+                "medico-bloqueos",
+                FECHA_SOLAPAMIENTO.toLocalDate(),
+                LocalTime.of(11, 0),
+                LocalTime.of(12, 0),
+                "Operacion",
+                "admision-1"));
+
+        assertThrows(IllegalStateException.class, () -> gestion.asignarCita(
+                "paciente-bloqueado", "medico-bloqueos", "TAC",
+                FECHA_SOLAPAMIENTO.plusMinutes(15), 30));
+
+        Cita contiguaInicio = gestion.asignarCita(
+                "paciente-inicio", "medico-bloqueos", "TAC",
+                FECHA_SOLAPAMIENTO.minusMinutes(30), 30);
+        Cita contiguaFin = gestion.asignarCita(
+                "paciente-fin", "medico-bloqueos", "TAC",
+                FECHA_SOLAPAMIENTO.plusHours(1), 30);
+        assertNotNull(contiguaInicio.getId());
+        assertNotNull(contiguaFin.getId());
+    }
+
+    @Test
+    void reprogramacionValidaHorarioYBloqueosSinModificarOriginal() {
+        ServicioHorarios servicioHorarios = new ServicioHorarios(horarios);
+        servicioHorarios.configurarHorario(
+                "H-REPROGRAMACION",
+                TipoRecursoHorario.MEDICO,
+                "medico-reprogramacion",
+                FECHA_SOLAPAMIENTO.getDayOfWeek(),
+                LocalTime.of(8, 0),
+                LocalTime.of(18, 0),
+                30,
+                true,
+                "");
+        bloqueos.guardar(new BloqueoAgenda(
+                "BLQ-REPRO",
+                "medico-reprogramacion",
+                FECHA_SOLAPAMIENTO.toLocalDate(),
+                LocalTime.of(13, 0),
+                LocalTime.of(14, 0),
+                "Reunion",
+                "admision-1"));
+
+        Cita original = nuevaCita(
+                "cita-repro",
+                "paciente-repro",
+                "medico-reprogramacion",
+                FECHA_SOLAPAMIENTO.minusHours(1),
+                30,
+                EstadoCita.PROGRAMADA);
+        citas.guardar(original);
+
+        assertThrows(IllegalStateException.class, () -> gestion.reprogramarCita(
+                "cita-repro", FECHA_SOLAPAMIENTO.plusHours(2)));
+        assertSame(original, citas.buscarPorId("cita-repro").orElseThrow());
+        assertEquals(FECHA_SOLAPAMIENTO.minusHours(1),
+                original.getFechaHora());
+
+        Cita reprogramada = gestion.reprogramarCita(
+                "cita-repro", FECHA_SOLAPAMIENTO.minusMinutes(30));
+        assertEquals(FECHA_SOLAPAMIENTO.minusMinutes(30),
+                reprogramada.getFechaHora());
+
+        assertThrows(IllegalStateException.class, () -> gestion.reprogramarCita(
+                "cita-repro", FECHA_SOLAPAMIENTO.plusHours(7)));
+    }
+
+    @Test
+    void bloqueoAnuladoODeOtroMedicoNoImpideAsignar() {
+        ServicioHorarios servicioHorarios = new ServicioHorarios(horarios);
+        servicioHorarios.configurarHorario(
+                "H-OTROS",
+                TipoRecursoHorario.MEDICO,
+                "medico-otros",
+                FECHA_SOLAPAMIENTO.getDayOfWeek(),
+                LocalTime.of(8, 0),
+                LocalTime.of(18, 0),
+                30,
+                true,
+                "");
+        BloqueoAgenda anulado = new BloqueoAgenda(
+                "BLQ-ANULADO",
+                "medico-otros",
+                FECHA_SOLAPAMIENTO.toLocalDate(),
+                LocalTime.of(11, 0),
+                LocalTime.of(12, 0),
+                "Anulado",
+                "admision-1");
+        anulado.anular();
+        bloqueos.guardar(anulado);
+        bloqueos.guardar(new BloqueoAgenda(
+                "BLQ-OTRO",
+                "medico-diferente",
+                FECHA_SOLAPAMIENTO.toLocalDate(),
+                LocalTime.of(11, 0),
+                LocalTime.of(12, 0),
+                "Otro",
+                "admision-1"));
+
+        Cita cita = gestion.asignarCita(
+                "paciente-otros", "medico-otros", "TAC",
+                FECHA_SOLAPAMIENTO.plusMinutes(15), 30);
+        assertNotNull(cita.getId());
+    }
+
+    @Test
+    void rechazaPorHorarioOBloqueoMedianteHTTP() {
+        ServicioHorarios servicioHorarios = new ServicioHorarios(horarios);
+        servicioHorarios.configurarHorario(
+                "H-HTTP",
+                TipoRecursoHorario.MEDICO,
+                "medico-http",
+                FECHA_SOLAPAMIENTO.getDayOfWeek(),
+                LocalTime.of(8, 0),
+                LocalTime.of(18, 0),
+                30,
+                true,
+                "");
+        bloqueos.guardar(new BloqueoAgenda(
+                "BLQ-HTTP",
+                "medico-http",
+                FECHA_SOLAPAMIENTO.toLocalDate(),
+                LocalTime.of(11, 0),
+                LocalTime.of(12, 0),
+                "Bloqueado",
+                "admision-1"));
+
+        String cuerpo = "{\"pacienteId\":\"paciente-http\","
+                + "\"medicoId\":\"medico-http\","
+                + "\"tipoPrueba\":\"TAC\","
+                + "\"fechaHora\":\"" + FECHA_SOLAPAMIENTO.plusMinutes(15) + "\","
+                + "\"duracionMinutos\":30}";
+
+        HttpResponse<String> respuesta = assertDoesNotThrow(() ->
+                enviarHttp("POST", BASE, cuerpo));
+        assertEquals(409, respuesta.statusCode());
+        assertTrue(respuesta.body().contains("CONFLICTO"));
+    }
+
+    @Test
+    void exigeLosRepositoriosDeHorarioYBloqueos() {
+        assertThrows(NullPointerException.class, () ->
+                new ServicioGestionCitas(citas, null, bloqueos, RELOJ));
+        assertThrows(NullPointerException.class, () ->
+                new ServicioGestionCitas(citas, horarios, null, RELOJ));
+        assertThrows(NullPointerException.class, () ->
+                new ServicioGestionCitas(citas, horarios, bloqueos, null));
     }
 
     // ---------------------------------------------------------------

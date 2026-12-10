@@ -41,6 +41,8 @@ class GestionCitasIntegracionTest {
         clienteHttp = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(5))
                 .build();
+        configurarHorarioMedico("THURSDAY");
+        configurarHorarioMedico("FRIDAY");
     }
 
     @AfterEach
@@ -138,6 +140,34 @@ class GestionCitasIntegracionTest {
                 .filter(cita -> cita.getId().equals(citaId))
                 .findFirst()
                 .orElseThrow();
+    }
+
+    private void configurarHorarioMedico(String dia) throws Exception {
+        String tokenAdmin = iniciarSesion("admin1", "admin123");
+        String id = "H-CU16-" + dia;
+        String cuerpo = JsonUtil.aJson(Map.of(
+                "id", id,
+                "tipoRecurso", "MEDICO",
+                "recursoId", "medico-1",
+                "diaSemana", dia,
+                "horaInicio", "08:00",
+                "horaFin", "18:00",
+                "duracionHuecoMinutos", 30,
+                "activo", true,
+                "observaciones", "Horario integración CU16"));
+        HttpRequest peticion = HttpRequest.newBuilder()
+                .uri(URI.create(urlBase + "/api/horarios"))
+                .timeout(Duration.ofSeconds(10))
+                .header("Authorization", "Bearer " + tokenAdmin)
+                .header("Accept", "application/json")
+                .header("Content-Type", "application/json; charset=utf-8")
+                .POST(HttpRequest.BodyPublishers.ofString(
+                        cuerpo, StandardCharsets.UTF_8))
+                .build();
+        HttpResponse<String> respuesta = clienteHttp.send(
+                peticion, HttpResponse.BodyHandlers.ofString(
+                        StandardCharsets.UTF_8));
+        assertEquals(201, respuesta.statusCode());
     }
 
     private String iniciarSesion(String usuario, String contrasena)

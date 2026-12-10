@@ -11,21 +11,38 @@ import java.util.UUID;
 
 import es.uclm.esi.iso2.B101.servidor.dominio.Cita;
 import es.uclm.esi.iso2.B101.servidor.dominio.EstadoCita;
+import es.uclm.esi.iso2.B101.servidor.dominio.TipoRecursoHorario;
+import es.uclm.esi.iso2.B101.servidor.dominio.HorarioOperativo;
+import es.uclm.esi.iso2.B101.servidor.dominio.BloqueoAgenda;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioBloqueosAgenda;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioCitas;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioHorarios;
 
 public class ServicioGestionCitas {
     private final RepositorioCitas repositorioCitas;
+    private final RepositorioHorarios repositorioHorarios;
+    private final RepositorioBloqueosAgenda repositorioBloqueos;
     private final Clock reloj;
 
-    public ServicioGestionCitas(RepositorioCitas repositorioCitas) {
-        this(repositorioCitas, Clock.systemUTC());
+    public ServicioGestionCitas(
+            RepositorioCitas repositorioCitas,
+            RepositorioHorarios repositorioHorarios,
+            RepositorioBloqueosAgenda repositorioBloqueos) {
+        this(repositorioCitas, repositorioHorarios, repositorioBloqueos,
+                Clock.systemUTC());
     }
 
     public ServicioGestionCitas(
             RepositorioCitas repositorioCitas,
+            RepositorioHorarios repositorioHorarios,
+            RepositorioBloqueosAgenda repositorioBloqueos,
             Clock reloj) {
         this.repositorioCitas = Objects.requireNonNull(
                 repositorioCitas, "repositorioCitas no puede ser nulo");
+        this.repositorioHorarios = Objects.requireNonNull(
+                repositorioHorarios, "repositorioHorarios no puede ser nulo");
+        this.repositorioBloqueos = Objects.requireNonNull(
+                repositorioBloqueos, "repositorioBloqueos no puede ser nulo");
         this.reloj = Objects.requireNonNull(
                 reloj, "reloj no puede ser nulo");
     }
@@ -41,7 +58,9 @@ public class ServicioGestionCitas {
         validarTexto(tipoPrueba, "tipoPrueba");
         validarFechaFutura(fechaHora);
         validarDuracion(duracionMinutos);
-        calcularFin(fechaHora, duracionMinutos);
+        LocalDateTime fin = calcularFin(fechaHora, duracionMinutos);
+        validarDentroHorarioOperativo(medicoId, fechaHora, fin);
+        validarSinBloqueos(medicoId, fechaHora, fin);
 
         Cita cita = new Cita(
                 UUID.randomUUID().toString(),
@@ -74,7 +93,11 @@ public class ServicioGestionCitas {
 
             int duracionMinutos =
                     citaActual.getDuracionMinutos().getAsInt();
-            calcularFin(fechaHora, duracionMinutos);
+            LocalDateTime fin = calcularFin(fechaHora, duracionMinutos);
+            validarDentroHorarioOperativo(
+                    citaActual.getMedicoId(), fechaHora, fin);
+            validarSinBloqueos(
+                    citaActual.getMedicoId(), fechaHora, fin);
             validarDisponibilidad(
                     citaId,
                     citaActual.getPacienteId(),
@@ -179,6 +202,67 @@ public class ServicioGestionCitas {
         } catch (DateTimeException error) {
             throw new IllegalArgumentException(
                     "La fecha y duracion exceden el rango permitido", error);
+        }
+    }
+
+    private void validarDentroHorarioOperativo(
+            String medicoId,
+            LocalDateTime inicio,
+            LocalDateTime fin) {
+        LocalDateTime inicioTramo = inicio;
+        while (!inicioTramo.isAfter(fin)
+                    && inicioTramo.isBefore(fin)) {
+            LocalDateTime finTramo;
+            if (inicioTramo.toLocalDate().equals(fin.toLocalDate())) {
+                    finTramo = fin;
+            } else {
+                    finTramo = inicioTramo.toLocalDate()
+                            .atTime(java.time.LocalTime.of(23, 59));
+            }
+
+            LocalDateTime inicioDelTramo = inicioTramo;
+            boolean contenido = repositorioHorarios
+                        .buscarPorRecurso(TipoRecursoHorario.MEDICO, medicoId)
+                        .stream()
+                        .filter(HorarioOperativo::isActivo)
+                        .filter(h -> h.getDiaSemana()
+                                == inicioDelTramo.getDayOfWeek())
+                        .anyMatch(h ->
+                                !inicioDelTramo.toLocalTime()
+                                        .isBefore(h.getHoraInicio())
+                                && !finTramo.toLocalTime()
+                                        .isAfter(h.getHoraFin()));
+
+            if (!contenido) {
+                    throw new IllegalStateException(
+                            "La cita no esta dentro de un horario operativo activo del medico");
+            }
+
+            if (inicioTramo.toLocalDate().equals(fin.toLocalDate())) {
+                    break;
+            }
+            inicioTramo = fin.toLocalDate().equals(
+                        inicioTramo.toLocalDate().plusDays(1))
+                        ? fin.toLocalDate().atStartOfDay()
+                        : inicioTramo.toLocalDate().plusDays(1).atStartOfDay();
+        }
+
+    }
+
+    private void validarSinBloqueos(
+            String medicoId,
+            LocalDateTime inicio,
+            LocalDateTime fin) {
+        boolean bloqueada = repositorioBloqueos
+                    .buscarPorMedicoYFecha(medicoId, inicio.toLocalDate())
+                    .stream()
+                    .filter(BloqueoAgenda::isActivo)
+                    .anyMatch(b -> b.seSolapaCon(
+                            inicio.toLocalTime(), fin.toLocalTime()));
+
+        if (bloqueada) {
+            throw new IllegalStateException(
+                        "La cita se solapa con un bloqueo activo de la agenda");
         }
     }
 

@@ -39,5 +39,5 @@ Errores HTTP: `400` para datos inválidos, fechas no válidas o parámetros de c
 ## Limitaciones
 
 - Las citas se conservan en memoria durante la vida del servidor.
-- La comprobación de disponibilidad considera otras citas, pero no consulta horarios ni bloqueos de agenda.
+- La comprobación de disponibilidad considera otras citas, horarios operativos activos del médico y bloqueos activos de agenda.
 - El servicio comprueba que los identificadores de paciente, médico y tipo de prueba tengan contenido; no verifica su existencia ni la disponibilidad en un catálogo de pruebas.
