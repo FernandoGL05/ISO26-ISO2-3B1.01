@@ -25,6 +25,8 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class RolesHttpHandlerIntegracionTest {
 
@@ -168,6 +170,22 @@ class RolesHttpHandlerIntegracionTest {
                 .orElseThrow();
         assertEquals("SOLICITUD_INVALIDA", rechazo.motivo());
         assertEquals("NUEVO", rechazo.recursoId());
+    }
+
+    @ParameterizedTest(name = "Rechaza el permiso inválido {0}")
+    @ValueSource(strings = {"NO_EXISTE", ""})
+    void rechazaPermisosFueraDelCatalogo(String permiso) throws Exception {
+        String tokenAdmin = iniciarSesion("admin1", "admin123");
+        String datos = "{\"nombre\":\"Rol con permiso inválido\","
+                + "\"permisos\":[\"" + permiso + "\"]}";
+
+        assertEquals(
+                400,
+                enviar("POST", RUTA_ROLES, tokenAdmin, datos).statusCode());
+        HttpResponse<String> listado =
+                enviar("GET", RUTA_ROLES, tokenAdmin, null);
+        assertEquals(200, listado.statusCode());
+        assertFalse(listado.body().contains("Rol con permiso inválido"));
     }
 
     @Test
