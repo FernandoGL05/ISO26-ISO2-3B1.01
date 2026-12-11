@@ -443,3 +443,15 @@ mvn -B clean verify pasa correctamente todos los test y el programa se ejecuta c
 
 ### Uso de IA
 Se utilizó Claude para analizar los correos de la profesora y los pom y para proponer los cambios. El equipo los revisó antes de integrarlos.
+
+## D-037 · Configuración de protocolos clínicos y técnicos (CU21)
+- **Fecha:** 11/12/2026 · **Responsable:** Javier Herreros Pinilla · **Issues:** #66 y #72
+- **Contexto:** el actor Administrador necesita configurar protocolos clínicos y técnicos asociados a tipos de prueba (`RF21`/`CU21`) siguiendo la plantilla `agente.md`, integrado con la autenticación común (`CU01`), el catálogo real de tipos de prueba (`CU20`) y la auditoría (`CU25`), e incluyendo los diagramas de análisis y diseño homogéneos con el resto del proyecto (PR `#110`). Como último caso de uso de IT5, esta PR cierra la iteración pasando los módulos y `servidor.version` de `1.5.0-SNAPSHOT` a `1.5.0` conforme a `D-036`.
+- **Decisión:** implementar `Protocolo` con versionado incremental al actualizar, `RepositorioProtocolos` en memoria, `ServicioProtocolos` sincronizado conectado en `AplicacionServidor` mediante `id -> repositorioTiposPrueba.buscarPorId(id).isPresent()` con el catálogo de `CU20`, `ProtocolosHttpHandler` (`/api/protocolos`) protegido con `AutorizadorProtocolos.porSesion(AutenticadorSesion)` para `Rol.ADMINISTRADOR` y conectado a `ServicioAuditoria`, `ClienteProtocolosHttp` (`AutoCloseable`) en `cliente.cu21`, documentación con diagramas Mermaid (`flowchart TD`, `sequenceDiagram`, `classDiagram`) en `docs/CU21-protocolos.md`, y cierre de IT5 fijando `1.5.0` en `servidor/pom.xml`, `cliente/pom.xml` y `<servidor.version>` del `pom.xml` raíz.
+- **Alternativas:** mantener el predicado genérico sin validar contra `RepositorioTiposPruebaMemoria` o dejar las versiones en `1.5.0-SNAPSHOT` tras cerrar IT5.
+- **Motivo:** garantizar la integración efectiva entre `CU21` y `CU20` en `develop`, completar los diagramas de análisis y diseño y cerrar IT5 en `1.5.0` según `D-027` y `D-036`.
+- **Consecuencias:** se actualizan `servidor/pom.xml`, `cliente/pom.xml` y `<servidor.version>` en `pom.xml` raíz de `1.5.0-SNAPSHOT` a `1.5.0` (manteniendo el raíz y `<parent>` en `0.2.0-SNAPSHOT`); las pruebas de integración crean primero un tipo de prueba real de `CU20` antes de configurar el protocolo; almacenamiento volátil en memoria.
+- **Trazabilidad:** D-004, D-005, D-006, D-025, D-027, D-028, D-029, D-030, D-034, D-035, D-036; issues #66 y #72; PR #60 y PR #110.
+
+### Uso de IA
+Se ha utilizado un agente de IA siguiendo la plantilla `agente.md` para implementar CU21, integrarlo con `CU20`, añadir los diagramas de análisis y diseño en `docs/CU21-protocolos.md`, diseñar y parametrizar pruebas, cerrar IT5 en `1.5.0` y registrar `D-037` sobre `develop`.

@@ -24,6 +24,7 @@ import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioNecesidadesCitaSeg
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioNotificacionesMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioPrescripcionesDiagnosticasMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioPrescripcionesSeguimientoMemoria;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioProtocolosMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioRespuestasEncuestasMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioSeguimientosMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioSesionesMemoria;
@@ -58,6 +59,7 @@ import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionPacientes;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAgendasDiarias;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioHorarios;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioPoliticasCitacion;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioProtocolos;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioTiposPrueba;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionCitas;
 
@@ -387,6 +389,17 @@ public class AplicacionServidor {
         servidor.registrarTiposPrueba(
                 servicioTiposPrueba,
                 AutorizadorTiposPrueba.porSesion(autenticadorSesion),
+                servicioAuditoria);
+
+        RepositorioProtocolosMemoria repositorioProtocolos =
+                new RepositorioProtocolosMemoria();
+        ServicioProtocolos servicioProtocolos =
+                new ServicioProtocolos(
+                        repositorioProtocolos,
+                        id -> repositorioTiposPrueba.buscarPorId(id).isPresent());
+        servidor.registrarProtocolos(
+                servicioProtocolos,
+                AutorizadorProtocolos.porSesion(autenticadorSesion),
                 servicioAuditoria);
 
         return servidor;
