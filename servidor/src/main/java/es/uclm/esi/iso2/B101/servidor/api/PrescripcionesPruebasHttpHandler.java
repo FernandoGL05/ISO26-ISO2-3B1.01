@@ -3,6 +3,7 @@ package es.uclm.esi.iso2.B101.servidor.api;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
+import es.uclm.esi.iso2.B101.servidor.dominio.EstadoSolicitudPrueba;
 import es.uclm.esi.iso2.B101.servidor.dominio.PrioridadPrueba;
 import es.uclm.esi.iso2.B101.servidor.dominio.SolicitudPruebaDiagnostica;
 import es.uclm.esi.iso2.B101.servidor.servicio.PrescripcionNoPermitidaException;
@@ -81,9 +82,8 @@ public final class PrescripcionesPruebasHttpHandler implements HttpHandler {
             intercambio.getResponseHeaders().set("Allow", ruta.metodosPermitidos());
             throw new ErrorHttp(405, "METODO_NO_PERMITIDO", "Método HTTP no permitido");
         }
-        if (intercambio.getRequestURI().getRawQuery() != null) {
-            throw new ErrorHttp(400, "SOLICITUD_INVALIDA", "No se admiten parámetros de consulta");
-        }
+        EstadoSolicitudPrueba filtroEstado = leerFiltroEstado(
+                ruta, intercambio.getRequestMethod(), intercambio.getRequestURI().getRawQuery());
 
         String operacion = operacionAuditoria(ruta, intercambio.getRequestMethod());
         String recursoId = ruta.id == null ? RUTA : ruta.id;
@@ -95,7 +95,7 @@ public final class PrescripcionesPruebasHttpHandler implements HttpHandler {
                     crear(intercambio, identidad);
                 } else {
                     List<SolicitudPruebaDiagnostica> solicitudes =
-                            servicio.consultarSolicitudes(identidad.medicoId());
+                            servicio.consultarSolicitudes(identidad.medicoId(), filtroEstado);
                     registrarAuditoria(
                             identidad,
                             "CONSULTAR_PRESCRIPCIONES_PRUEBA",
@@ -124,7 +124,52 @@ public final class PrescripcionesPruebasHttpHandler implements HttpHandler {
                 responderJson(
                         intercambio, 200, JsonPrescripcionesPruebas.serializar(solicitud));
             }
+            case ESTADO -> cambiarEstado(intercambio, identidad, ruta.id);
         }
+    }
+
+    private EstadoSolicitudPrueba leerFiltroEstado(Ruta ruta, String metodo, String consulta) {
+        if (consulta == null) {
+            return null;
+        }
+        if (ruta.operacion != Operacion.COLECCION || !"GET".equals(metodo)
+                || !consulta.startsWith("estado=") || consulta.indexOf('&') >= 0) {
+            throw new ErrorHttp(400, "SOLICITUD_INVALIDA", "Parámetro de consulta no admitido");
+        }
+        String valor = URLDecoder.decode(
+                consulta.substring("estado=".length()).replace("+", "%2B"), StandardCharsets.UTF_8);
+        return parsearEstado(valor);
+    }
+
+    private static EstadoSolicitudPrueba parsearEstado(String valor) {
+        try {
+            return EstadoSolicitudPrueba.valueOf(valor);
+        } catch (IllegalArgumentException | NullPointerException error) {
+            throw new IllegalArgumentException("estado no válido", error);
+        }
+    }
+
+    private void cambiarEstado(
+            HttpExchange intercambio,
+            AutorizadorPrescripcionesDiagnosticas.IdentidadMedico identidad,
+            String id) throws IOException {
+        JsonPrescripcionesPruebas.DatosCambioEstado datos =
+                JsonPrescripcionesPruebas.parsearCambioEstado(leerCuerpoJson(intercambio));
+        EstadoSolicitudPrueba estado = parsearEstado(datos.estado());
+        SolicitudPruebaDiagnostica solicitud;
+        try {
+            solicitud = servicio.cambiarEstado(identidad.medicoId(), id, estado, datos.motivo());
+        } catch (NoSuchElementException error) {
+            registrarAuditoria(identidad, "CAMBIAR_ESTADO_PRESCRIPCION_PRUEBA", id, false,
+                    "NO_ENCONTRADO_O_NO_AUTORIZADO");
+            throw error;
+        } catch (IllegalStateException error) {
+            registrarAuditoria(identidad, "CAMBIAR_ESTADO_PRESCRIPCION_PRUEBA", id, false,
+                    "TRANSICION_NO_PERMITIDA");
+            throw error;
+        }
+        registrarAuditoria(identidad, "CAMBIAR_ESTADO_PRESCRIPCION_PRUEBA", solicitud.getId());
+        responderJson(intercambio, 200, JsonPrescripcionesPruebas.serializar(solicitud));
     }
 
     private void crear(
@@ -162,6 +207,10 @@ public final class PrescripcionesPruebasHttpHandler implements HttpHandler {
     }
 
     private JsonPrescripcionesPruebas.DatosCreacion parsearCuerpo(HttpExchange intercambio) throws IOException {
+        return JsonPrescripcionesPruebas.parsearCreacion(leerCuerpoJson(intercambio));
+    }
+
+    private String leerCuerpoJson(HttpExchange intercambio) throws IOException {
         List<String> tiposContenido = intercambio.getRequestHeaders().get("Content-Type");
         if (tiposContenido == null
                 || tiposContenido.size() != 1
@@ -174,12 +223,11 @@ public final class PrescripcionesPruebasHttpHandler implements HttpHandler {
             throw new ErrorHttp(400, "SOLICITUD_INVALIDA", "El cuerpo supera el tamaño permitido");
         }
         try {
-            String json = StandardCharsets.UTF_8.newDecoder()
+            return StandardCharsets.UTF_8.newDecoder()
                     .onMalformedInput(CodingErrorAction.REPORT)
                     .onUnmappableCharacter(CodingErrorAction.REPORT)
                     .decode(ByteBuffer.wrap(cuerpo))
                     .toString();
-            return JsonPrescripcionesPruebas.parsearCreacion(json);
         } catch (CharacterCodingException error) {
             throw new IllegalArgumentException("El cuerpo debe estar codificado en UTF-8", error);
         }
@@ -222,6 +270,9 @@ public final class PrescripcionesPruebasHttpHandler implements HttpHandler {
         if (ruta.operacion == Operacion.DETALLE) {
             return "CONSULTAR_PRESCRIPCION_PRUEBA";
         }
+        if (ruta.operacion == Operacion.ESTADO) {
+            return "CAMBIAR_ESTADO_PRESCRIPCION_PRUEBA";
+        }
         return "POST".equals(metodo)
                 ? "CREAR_PRESCRIPCION_PRUEBA"
                 : "CONSULTAR_PRESCRIPCIONES_PRUEBA";
@@ -244,6 +295,12 @@ public final class PrescripcionesPruebasHttpHandler implements HttpHandler {
         if (segmentos.length == 4 && segmentos[1].equals("api") && segmentos[2].equals("prescripciones-pruebas")) {
             String id = URLDecoder.decode(segmentos[3].replace("+", "%2B"), StandardCharsets.UTF_8);
             return new Ruta(Operacion.DETALLE, id);
+        }
+        if (segmentos.length == 5 && segmentos[1].equals("api")
+                && segmentos[2].equals("prescripciones-pruebas")
+                && !segmentos[3].isEmpty() && segmentos[4].equals("estado")) {
+            String id = URLDecoder.decode(segmentos[3].replace("+", "%2B"), StandardCharsets.UTF_8);
+            return new Ruta(Operacion.ESTADO, id);
         }
         return null;
     }
@@ -288,7 +345,8 @@ public final class PrescripcionesPruebasHttpHandler implements HttpHandler {
 
     private enum Operacion {
         COLECCION,
-        DETALLE
+        DETALLE,
+        ESTADO
     }
 
     private record Ruta(Operacion operacion, String id) {
@@ -296,11 +354,16 @@ public final class PrescripcionesPruebasHttpHandler implements HttpHandler {
             return switch (operacion) {
                 case COLECCION -> "GET".equals(metodo) || "POST".equals(metodo);
                 case DETALLE -> "GET".equals(metodo);
+                case ESTADO -> "POST".equals(metodo);
             };
         }
 
         private String metodosPermitidos() {
-            return operacion == Operacion.COLECCION ? "GET, POST" : "GET";
+            return switch (operacion) {
+                case COLECCION -> "GET, POST";
+                case DETALLE -> "GET";
+                case ESTADO -> "POST";
+            };
         }
     }
 

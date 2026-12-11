@@ -390,13 +390,46 @@ Se utilizó Claude para analizar el código existente de CU11, CU22 y CU23, prop
 
 - **Trazabilidad:** D-004, D-005, D-006, D-025, D-027, D-028, D-031, D-033.
 
-## D-035 · Configuración de protocolos clínicos y técnicos (CU21)
-- **Fecha:** 10/12/2026 · **Responsable:** Javier Herreros Pinilla · **Issues:** #66 y #72
-- **Contexto:** el actor Administrador necesita configurar protocolos clínicos y técnicos asociados a tipos de prueba (`RF21`/`CU21`) siguiendo la plantilla `agente.md`, integrado con la autenticación común (`CU01`), el catálogo real de tipos de prueba (`CU20`) y la auditoría (`CU25`). Tras cerrar IT4 (`1.4.0`), queda pendiente `CU10` en IT5, por lo que conforme a `D-027` este PR mantiene las versiones de `develop` (`0.2.0-SNAPSHOT` / `1.4.0`) hasta el PR que cierre IT5 (`1.5.0`).
-- **Decisión:** implementar `Protocolo` con versionado incremental al actualizar, `RepositorioProtocolos` en memoria, `ServicioProtocolos` sincronizado conectado en `AplicacionServidor` mediante `id -> repositorioTiposPrueba.buscarPorId(id).isPresent()` con el catálogo de `CU20`, `ProtocolosHttpHandler` (`/api/protocolos`) protegido con `AutorizadorProtocolos.porSesion(AutenticadorSesion)` para `Rol.ADMINISTRADOR` y conectado a `ServicioAuditoria`, y `ClienteProtocolosHttp` (`AutoCloseable`) en `cliente.cu21`, registrado en `ServidorHTTP` y `AplicacionServidor`.
-- **Alternativas:** mantener el predicado genérico sin validar contra `RepositorioTiposPruebaMemoria` o subir prematuramente a `1.5.0` antes del cierre completo de IT5.
-- **Motivo:** garantizar la integración efectiva entre `CU21` y `CU20` en `develop` respetando `D-027` ("solo el PR que cierra la iteración sube la versión") y el resto de decisiones arquitectónicas (`D-004`, `D-005`, `D-006`, `D-025`, `D-028`, `D-029`, `D-030`, `D-034`).
-- **Consecuencias:** se mantienen intactos `pom.xml` (`0.2.0-SNAPSHOT`), `servidor/pom.xml` (`1.4.0`) y `cliente/pom.xml` (`1.4.0`) respecto a `develop`; las pruebas de integración crean primero un tipo de prueba real de `CU20` antes de configurar el protocolo; almacenamiento volátil en memoria.
+
+## D-035 · CU10: estados y gestión de las solicitudes del médico
+
+- **Fecha:** 10/12/2026.
+- **Iteración:** IT5 — Construcción.
+- **Responsable:** Diego Calcerrada Romero
+- **Issues:** #63 (servidor) y #62 (cliente).
+
+- **Contexto:** RF10 requiere que el médico consulte y gestione el estado de sus solicitudes. Las solicitudes de pruebas diagnósticas de CU08 solo tenían el estado `PENDIENTE` y no se podían modificar.
+
+- **Decisión:**
+  1. `EstadoSolicitudPrueba` pasa a tener `PENDIENTE`, `CITADA`, `REALIZADA` y `CANCELADA`. Transiciones permitidas: PENDIENTE → CITADA o CANCELADA; CITADA → REALIZADA o CANCELADA. REALIZADA y CANCELADA son finales.
+  2. Cancelar exige un motivo; en el resto de transiciones es opcional. Se guarda el motivo del último cambio (`motivoEstado`).
+  3. La regla de transición vive en el dominio (`SolicitudPruebaDiagnostica.cambiarEstado`), no en el handler.
+  4. Se amplía la API de CU08 en lugar de crear otra: `GET /api/prescripciones-pruebas?estado=` y `POST /api/prescripciones-pruebas/{id}/estado` con `{"estado":…, "motivo":…}`. Respuestas: 200, 400 (datos inválidos o falta el motivo), 401, 403 (sin rol médico), 404 (inexistente o de otro médico, como en el detalle de CU08, para no revelar solicitudes ajenas) y 409 (transición no permitida).
+  5. Cada cambio de estado, aceptado o rechazado, se audita como `CAMBIAR_ESTADO_PRESCRIPCION_PRUEBA` (CU25).
+  6. Cliente `ClienteSolicitudesMedicoHttp` en `cliente.cu10`.
+  7. El PR sube cliente y servidor a 1.5.0 (D-027).
+
+- **Alternativas:** un setter libre de estado (sin reglas); 403 para solicitudes ajenas (revelaría que existen); 400 para transiciones no permitidas (409 describe mejor el conflicto con el estado actual y es el código que ya usaba el handler).
+- **Consecuencias:** CU16 y CU13 todavía no cambian automáticamente la solicitud a `CITADA` o `REALIZADA` al citar o realizar la prueba; el médico lo hace manualmente. Queda pendiente conectarlo.
+
+- **Pruebas:** diseño en `docs/pruebas/CU10-diseno-pruebas.md` y `CU10SolicitudesParametrizadaTest`; además, pruebas de dominio, repositorio, API y cliente.
+
+- **Trazabilidad:** D-027, D-028, CU08, issues #63 y #62.
 
 ### Uso de IA
-Se ha utilizado un agente de IA siguiendo la plantilla `agente.md` para implementar, integrar con `CU20`, añadir los diagramas de análisis y diseño, diseñar y parametrizar pruebas y actualizar la PR `#60` con `develop`.
+Se utilizó Claude para analizar el código de CU08, proponer los estados y transiciones, implementar el caso de uso y diseñar las pruebas.
+El responsable revisó que se cumplieran los requisitos especificados y que la construcción se realizara de forma clara y limpia.
+mvn -B clean verify pasa correctamente todos los test y el programa se ejecuta correctamente.
+
+## D-036 · Configuración de protocolos clínicos y técnicos (CU21)
+- **Fecha:** 11/12/2026 · **Responsable:** Javier Herreros Pinilla · **Issues:** #66 y #72
+- **Contexto:** el actor Administrador necesita configurar protocolos clínicos y técnicos asociados a tipos de prueba (`RF21`/`CU21`) siguiendo la plantilla `agente.md`, integrado con la autenticación común (`CU01`), el catálogo real de tipos de prueba (`CU20`) y la auditoría (`CU25`), e incluyendo los diagramas de análisis y diseño homogéneos con el resto del proyecto (en línea con la PR `#110` de diagramas de `CU20` y `CU22`). Dado que `CU10` (`D-035`) ya ha subido `develop` a `1.5.0`, esta PR mantiene las versiones actuales de `develop` (`0.2.0-SNAPSHOT` / `1.5.0`) conforme a `D-027`.
+- **Decisión:** implementar `Protocolo` con versionado incremental al actualizar, `RepositorioProtocolos` en memoria, `ServicioProtocolos` sincronizado conectado en `AplicacionServidor` mediante `id -> repositorioTiposPrueba.buscarPorId(id).isPresent()` con el catálogo de `CU20`, `ProtocolosHttpHandler` (`/api/protocolos`) protegido con `AutorizadorProtocolos.porSesion(AutenticadorSesion)` para `Rol.ADMINISTRADOR` y conectado a `ServicioAuditoria`, `ClienteProtocolosHttp` (`AutoCloseable`) en `cliente.cu21`, y documentación con diagramas Mermaid (`flowchart TD`, `sequenceDiagram`, `classDiagram`) en `docs/CU21-protocolos.md`.
+- **Alternativas:** mantener el predicado genérico sin validar contra `RepositorioTiposPruebaMemoria` o volver a incrementar la versión por encima de `1.5.0` dentro de IT5.
+- **Motivo:** garantizar la integración efectiva entre `CU21` y `CU20` en `develop`, completar la documentación de análisis y diseño (`CU08`, `CU20`, `CU22` y `CU21`) y respetar `D-027` y `D-035` manteniendo `1.5.0` en `servidor` y `cliente`.
+- **Consecuencias:** se mantienen intactos `pom.xml` (`0.2.0-SNAPSHOT`), `servidor/pom.xml` (`1.5.0`) y `cliente/pom.xml` (`1.5.0`) respecto a `develop`; las pruebas de integración crean primero un tipo de prueba real de `CU20` antes de configurar el protocolo; almacenamiento volátil en memoria.
+- **Trazabilidad:** D-004, D-005, D-006, D-025, D-027, D-028, D-029, D-030, D-034, D-035; issues #66 y #72; PR #60 y PR #110.
+
+### Uso de IA
+Se ha utilizado un agente de IA siguiendo la plantilla `agente.md` para implementar CU21, integrarlo con `CU20`, añadir los diagramas de análisis y diseño en `docs/CU21-protocolos.md`, diseñar y parametrizar pruebas y actualizar `D-036` tras sincronizar la PR `#60` con `develop`.
+

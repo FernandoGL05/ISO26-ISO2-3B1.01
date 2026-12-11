@@ -1,5 +1,6 @@
 package es.uclm.esi.iso2.B101.servidor.servicio;
 
+import es.uclm.esi.iso2.B101.servidor.dominio.EstadoSolicitudPrueba;
 import es.uclm.esi.iso2.B101.servidor.dominio.PrioridadPrueba;
 import es.uclm.esi.iso2.B101.servidor.dominio.SolicitudPruebaDiagnostica;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioPrescripcionesDiagnosticas;
@@ -77,6 +78,28 @@ public final class ServicioPrescripcionesDiagnosticas {
         return repositorio.buscarPorMedicoId(medicoId).stream()
                 .sorted(ORDEN_RECIENTE_PRIMERO)
                 .toList();
+    }
+
+    /** CU10: solicitudes del médico, opcionalmente filtradas por estado (null = todas). */
+    public List<SolicitudPruebaDiagnostica> consultarSolicitudes(
+            String medicoId, EstadoSolicitudPrueba estado) {
+        List<SolicitudPruebaDiagnostica> todas = consultarSolicitudes(medicoId);
+        if (estado == null) {
+            return todas;
+        }
+        return todas.stream().filter(solicitud -> solicitud.getEstado() == estado).toList();
+    }
+
+    /**
+     * CU10: cambia el estado de una solicitud del médico autor. Una solicitud ajena se trata
+     * como inexistente, igual que en {@link #consultarDetalle(String, String)}.
+     */
+    public SolicitudPruebaDiagnostica cambiarEstado(
+            String medicoId, String id, EstadoSolicitudPrueba estado, String motivo) {
+        SolicitudPruebaDiagnostica solicitud = consultarDetalle(medicoId, id);
+        solicitud.cambiarEstado(estado, motivo);
+        repositorio.actualizar(solicitud);
+        return solicitud;
     }
 
     public SolicitudPruebaDiagnostica consultarDetalle(String medicoId, String id) {

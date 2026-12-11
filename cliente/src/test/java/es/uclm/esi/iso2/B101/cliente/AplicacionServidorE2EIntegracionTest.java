@@ -23,6 +23,7 @@ import es.uclm.esi.iso2.B101.servidor.dominio.Cita;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioCitasMemoria;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAutenticacion;
 import es.uclm.esi.iso2.B101.cliente.comunicacion.ClienteRolesHttp;
+import es.uclm.esi.iso2.B101.cliente.cu16.ClienteGestionCitasHttp;
 import java.util.Set;
 import java.io.IOException;
 import java.net.URI;
@@ -49,13 +50,14 @@ class AplicacionServidorE2EIntegracionTest {
 
     private final HttpClient clienteHttp = HttpClient.newHttpClient();
     private final RelojMutable reloj = new RelojMutable(INICIO, ZoneOffset.UTC);
+    private RepositorioCitasMemoria citas;
     private ServidorHTTP servidor;
     private String baseUrl;
     private ClienteAutenticacion autenticacion;
 
     @BeforeEach
     void iniciarServidorCompletoConDatosControlados() throws IOException {
-        RepositorioCitasMemoria citas = new RepositorioCitasMemoria();
+        citas = new RepositorioCitasMemoria();
         citas.guardar(new Cita(
                 CITA_REALIZADA,
                 "paciente-1",
@@ -97,6 +99,64 @@ class AplicacionServidorE2EIntegracionTest {
         assertEquals(200, encuestas.consultarEncuestas().codigoHttp());
         assertEquals(200, encuestas.consultarMisRespuestas().codigoHttp());
         assertEquals(200, new ClienteSeguimientosHttp(baseUrl, token).consultarSeguimientos().codigoHttp());
+    }
+
+    @Test
+    void citaCreadaMedianteCu16PuedeConsultarsePorSuPropietarioEnCu02()
+            throws Exception {
+        String tokenAdmision = iniciarSesion("admision1", "admision123");
+            String tokenPaciente = iniciarSesion("paciente1", "paciente123");
+            citas.buscarPorId(CITA_REALIZADA).orElseThrow().cancelar();
+            citas.buscarPorId(CITA_INCIDENCIA).orElseThrow().cancelar();
+            LocalDateTime fecha = LocalDateTime.of(2026, 11, 25, 10, 0);
+            String tokenAdmin = iniciarSesion("admin1", "admin123");
+
+String horario = """
+        {
+          "id": "H-CU02-E2E",
+          "tipoRecurso": "MEDICO",
+          "recursoId": "medico-2",
+          "diaSemana": "WEDNESDAY",
+          "horaInicio": "08:00",
+          "horaFin": "18:00",
+          "duracionHuecoMinutos": 30,
+          "activo": true,
+          "observaciones": "Horario integracion CU02"
+        }
+        """;
+
+HttpRequest peticionHorario = HttpRequest.newBuilder()
+        .uri(URI.create(baseUrl + "/api/horarios"))
+        .header("Authorization", "Bearer " + tokenAdmin)
+        .header("Accept", "application/json")
+        .header("Content-Type", "application/json; charset=utf-8")
+        .POST(HttpRequest.BodyPublishers.ofString(
+                horario, StandardCharsets.UTF_8))
+        .build();
+
+HttpResponse<String> respuestaHorario = clienteHttp.send(
+        peticionHorario,
+        HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+assertEquals(201, respuestaHorario.statusCode(),
+        respuestaHorario.body());
+
+        try (ClienteGestionCitasHttp gestion =
+                new ClienteGestionCitasHttp(baseUrl, tokenAdmision)) {
+            var creada = gestion.asignarCita(
+                        "paciente-1", "medico-2", "TAC", fecha, 30);
+            assertEquals(201, creada.codigoHttp(), creada.cuerpoJson());
+            String citaId =
+                    JsonClienteUtil.parsearObjetoPlano(creada.cuerpoJson()).get("id");
+            assertTrue(citaId != null && !citaId.isBlank());
+
+            var consultadas =
+                    new ClienteCitasHttp(baseUrl, tokenPaciente).consultarCitas();
+
+            assertEquals(200, consultadas.codigoHttp());
+            assertTrue(consultadas.cuerpoJson().contains("\"id\":\"" + citaId + "\""));
+            assertTrue(consultadas.cuerpoJson().contains("\"fechaHora\":\"" + fecha + "\""));
+        }
     }
 
     @Test
