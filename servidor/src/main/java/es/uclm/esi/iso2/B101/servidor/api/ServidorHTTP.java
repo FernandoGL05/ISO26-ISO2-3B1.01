@@ -37,6 +37,7 @@ import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionPacientes;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAgendasDiarias;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioHorarios;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioPoliticasCitacion;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioIntegraciones;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioProtocolos;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioTiposPrueba;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionCitas;
@@ -309,6 +310,13 @@ public class ServidorHTTP {
             AutorizadorProtocolos autorizador,
             ServicioAuditoria servicioAuditoria) {
         ProtocolosHttpHandler.registrarEn(server, servicio, autorizador, servicioAuditoria);
+    }
+
+    public void registrarIntegraciones(
+            ServicioIntegraciones servicio,
+            AutorizadorIntegraciones autorizador,
+            ServicioAuditoria servicioAuditoria) {
+        IntegracionesHttpHandler.registrarEn(server, servicio, autorizador, servicioAuditoria);
     }
 
     private void registrarRutas() {

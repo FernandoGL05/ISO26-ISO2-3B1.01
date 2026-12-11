@@ -25,7 +25,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <!-- Versión del módulo servidor de la que depende el cliente (D-036).
          Debe coincidir con la <version> de servidor/pom.xml y cambiarse en el mismo commit. -->
-    <servidor.version>1.6.0-SNAPSHOT</servidor.version>
+    <servidor.version>1.6.0</servidor.version>
   </properties>
 
   <dependencyManagement>
