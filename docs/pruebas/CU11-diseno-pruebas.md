@@ -5,7 +5,7 @@
 | Caso de uso / requisito | CU11 · consulta de huecos disponibles de la agenda del médico |
 | Actor | Médico |
 | Responsable | Diego Calcerrada Romero |
-| Issues | No hay issue específico en el historial del repositorio; la integración se hizo mediante el PR #23 |
+| Issues | #70 (servidor), #71 (cliente) |
 | Iteración | Integrado fuera de orden antes de la release v0.1.0 (D-027) |
 | Fecha de diseño | 11/12/2026, retrospectivo |
 | Integración original | PR #23, 23/11/2026, versión 1.0.0-SNAPSHOT (commit `2313b05`, 22/11/2026) |
