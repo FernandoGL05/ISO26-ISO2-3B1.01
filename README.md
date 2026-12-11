@@ -293,6 +293,18 @@ Si la prueba no pudo completarse, se puede registrar una incidencia asociada a l
 
 La incidencia queda en el CU05 del paciente. En esta versión el registro se almacena en los repositorios en memoria existentes.
 
+## CDU16: gestión de citas por Admisión
+
+El personal de Admisión puede asignar, reprogramar y cancelar citas con una sesión válida con rol `ADMISION`:
+
+- `POST /api/gestion-citas`: asigna una cita con `pacienteId`, `medicoId`, `tipoPrueba`, `fechaHora` y `duracionMinutos`.
+- `PUT /api/gestion-citas/{id}/reprogramacion`: reprograma una cita con `fechaHora`.
+- `POST /api/gestion-citas/{id}/cancelacion`: cancela una cita. Este endpoint no admite cuerpo.
+
+Las operaciones reciben y devuelven datos JSON. `ClienteGestionCitasHttp`, disponible en el paquete `cliente.cu16`, proporciona el cliente HTTP del caso de uso.
+
+Las citas se conservan en memoria durante la vida del servidor y se pierden al reiniciar el proceso. Una cita debe estar dentro de un único horario operativo y no puede abarcar dos horarios contiguos. Las citas que cruzan la medianoche solo se comprueban contra los bloqueos del día de inicio. El servicio valida el contenido de los identificadores de paciente, médico y tipo de prueba, pero no comprueba que existan ni que estén disponibles en otros registros o catálogos.
+
 ## Pruebas y estado verificado
 
 El estado documentado de la rama es de **298 pruebas superadas**: 249 del servidor y 49 del cliente. `mvn clean verify` y las comprobaciones configuradas de JaCoCo finalizaron correctamente. No se publica aquí un porcentaje de cobertura. Existen pruebas de integración HTTP para CU01, las autorizaciones de los casos de uso, la carga de fixtures de demostración y los flujos CU12 → CU04/CU05/CU11. El cliente de consola y la API se han arrancado manualmente; también se comprobaron login, consulta de sesión, logout y SSO simulado.

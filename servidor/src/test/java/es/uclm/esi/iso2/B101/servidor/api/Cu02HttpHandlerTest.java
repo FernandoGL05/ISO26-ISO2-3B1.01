@@ -28,6 +28,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class Cu02HttpHandlerTest {
     private static final String TOKEN_PACIENTE_1 = "Bearer test-paciente-1";
@@ -282,6 +284,79 @@ class Cu02HttpHandlerTest {
         assertTrue(repositorioSolicitudes.buscarPorCitaId("cita-1").isEmpty());
     }
 
+    @ParameterizedTest(name = "{0}: cuerpo de {1} bytes -> HTTP {2}")
+    @CsvSource({
+        "CP-CU02-56, 16384, 201",
+        "CP-CU02-57, 16385, 400"
+    })
+    void aplicaElLimiteRealDeBytesDelCuerpo(
+            String caso,
+            int numeroBytes,
+            int estadoEsperado) throws Exception {
+        guardarCita("cita-1", "paciente-1", "Radiografía");
+        String prefijo = "{\"nuevaFechaHora\":\"2026-12-03T12:00\"}";
+        String cuerpo = prefijo + " ".repeat(numeroBytes - prefijo.getBytes(StandardCharsets.UTF_8).length);
+        assertEquals(numeroBytes, cuerpo.getBytes(StandardCharsets.UTF_8).length);
+
+        HttpResponse<String> respuesta = enviar(
+                "POST", "/api/citas/cita-1/solicitudes/cambio", TOKEN_PACIENTE_1, cuerpo);
+
+        assertErrorOEstado(respuesta, estadoEsperado);
+        if (estadoEsperado == 201) {
+            assertEquals(1, repositorioSolicitudes.buscarPorCitaId("cita-1").size());
+        } else {
+            assertTrue(repositorioSolicitudes.buscarPorCitaId("cita-1").isEmpty());
+        }
+    }
+
+    @ParameterizedTest(name = "{0}: {1}/{2} -> HTTP {3}")
+    @CsvSource({
+        "CP-CU02-68, CONFIRMAR, CANCELADA, 409",
+        "CP-CU02-69, CONFIRMAR, REALIZADA, 409",
+        "CP-CU02-70, CAMBIO, CANCELADA, 409",
+        "CP-CU02-71, CANCELACION, CANCELADA, 409",
+        "CP-CU02-72, CAMBIO, REALIZADA, 201",
+        "CP-CU02-73, CANCELACION, REALIZADA, 201"
+    })
+    void reflejaElResultadoHttpDeOperacionesSegunElEstado(
+            String caso,
+            String operacion,
+            EstadoCita estadoInicial,
+            int estadoHttpEsperado) throws Exception {
+        Cita cita = guardarCita("cita-1", "paciente-1", "Radiografía");
+        switch (estadoInicial) {
+            case CANCELADA -> cita.cancelar();
+            case REALIZADA -> cita.marcarRealizada();
+            case PROGRAMADA, CONFIRMADA -> throw new AssertionError(
+                    "Este conjunto de casos requiere CANCELADA o REALIZADA");
+        }
+
+        String ruta = switch (operacion) {
+            case "CONFIRMAR" -> "/api/citas/cita-1/confirmacion";
+            case "CAMBIO" -> "/api/citas/cita-1/solicitudes/cambio";
+            case "CANCELACION" -> "/api/citas/cita-1/solicitudes/cancelacion";
+            default -> throw new AssertionError("Operacion no contemplada");
+        };
+        String cuerpo = "CAMBIO".equals(operacion)
+                ? "{\"nuevaFechaHora\":\"2026-12-03T12:00:00\"}"
+                : null;
+
+        HttpResponse<String> respuesta = enviar("POST", ruta, TOKEN_PACIENTE_1, cuerpo);
+
+        if (estadoHttpEsperado == 409) {
+            assertErrorJson(respuesta, 409, "ESTADO_INCOMPATIBLE");
+            assertTrue(repositorioSolicitudes.buscarPorCitaId("cita-1").isEmpty());
+            assertEquals(estadoInicial, cita.getEstado());
+            assertFalse(servicioAuditoria.consultarTodos().get(0).exito());
+        } else {
+            assertEquals(201, respuesta.statusCode());
+            assertTrue(respuesta.body().contains("\"estado\":\"PENDIENTE\""));
+            assertEquals(1, repositorioSolicitudes.buscarPorCitaId("cita-1").size());
+            assertEquals(estadoInicial, cita.getEstado());
+            assertTrue(servicioAuditoria.consultarTodos().get(0).exito());
+        }
+    }
+
     @Test
     void rechazaMetodosIncorrectosCon405() throws Exception {
         HttpResponse<String> metodoConsultaIncorrecto = enviar(
@@ -363,5 +438,16 @@ class Cu02HttpHandlerTest {
         assertTrue(respuesta.body().contains("\"exito\":false"));
         assertTrue(respuesta.body().contains("\"codigoError\":\"" + codigoError + "\""));
         assertTrue(respuesta.body().contains("\"mensaje\":"));
+    }
+
+    private void assertErrorOEstado(HttpResponse<String> respuesta, int estadoEsperado) {
+        assertEquals(estadoEsperado, respuesta.statusCode());
+        assertContentTypeJson(respuesta);
+        if (estadoEsperado == 400) {
+            assertTrue(respuesta.body().contains("\"codigoError\":\"SOLICITUD_INVALIDA\""));
+        } else {
+            assertTrue(respuesta.body().contains("\"tipo\":\"CAMBIO_FECHA\""));
+            assertTrue(respuesta.body().contains("\"estado\":\"PENDIENTE\""));
+        }
     }
 }

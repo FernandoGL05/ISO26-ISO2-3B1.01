@@ -390,6 +390,7 @@ Se utilizó Claude para analizar el código existente de CU11, CU22 y CU23, prop
 
 - **Trazabilidad:** D-004, D-005, D-006, D-025, D-027, D-028, D-031, D-033.
 
+
 ## D-035 · CU10: estados y gestión de las solicitudes del médico
 
 - **Fecha:** 10/12/2026.
@@ -419,3 +420,4 @@ Se utilizó Claude para analizar el código existente de CU11, CU22 y CU23, prop
 Se utilizó Claude para analizar el código de CU08, proponer los estados y transiciones, implementar el caso de uso y diseñar las pruebas.
 El responsable revisó que se cumplieran los requisitos especificados y que la construcción se realizara de forma clara y limpia.
 mvn -B clean verify pasa correctamente todos los test y el programa se ejecuta correctamente.
+
