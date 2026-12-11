@@ -502,3 +502,19 @@ Se ha utilizado un agente de IA siguiendo la plantilla `agente.md` para implemen
 
 ### Uso de IA
 Se utilizó Claude para analizar RF26, RT05 y RT06, proponer el alcance y las reglas, implementar el caso de uso y diseñar las pruebas. El responsable revisó que las reglas se correspondan con los requisitos y ejecutó la construcción completa en local.
+
+## D-039 · Generación de estadísticas globales y reportes de uso (CU27)
+- **Fecha:** 11/12/2026 · **Responsable:** Javier Herreros Pinilla · **Iteración:** IT9 (adelanto local previo a apertura de IT9; sin PR ni incremento de versión)
+- **Contexto:** el requisito funcional `RF27` (`CU27`) solicita al administrador generar estadísticas globales y reportes de uso del sistema. La versión actual en `develop` (`1.6.0`) ya integra autenticación (`CU01`), pacientes (`CU15`), lista de espera (`CU18`), tipos de prueba (`CU20`), protocolos (`CU21`), horarios (`CU22`), auditoría (`CU25`) e integraciones hospitalarias (`CU26`).
+- **Decisión:**
+  - Implementar `EstadisticasGlobales` (instantánea inmutable calculada en tiempo real sobre los 8 repositorios reales compartidos en `AplicacionServidor`) y `ReporteUso` (entidad inmutable persistida en `RepositorioReportesUsoMemoria` con secuencia `REP-xxxx`).
+  - Restringir los reportes de uso a rangos válidos de fechas (`fechaHasta >= fechaDesde`, máximo `366` días), `titulo` obligatorio de hasta `120` caracteres, filtros opcionales de `tipoRecurso` y `operacion` de hasta `60` caracteres (insensibles a mayúsculas) y `resultadoFiltro` (`TODOS`, `EXITO`, `DENEGADO`).
+  - Exponer `EstadisticasGlobalesHttpHandler` bajo `/api/estadisticas` (`GET /globales`, `POST /reportes`, `GET /reportes`, `GET /reportes/{id}`), protegido con `AutorizadorEstadisticasGlobales.porSesion(AutenticadorSesion)` para `Rol.ADMINISTRADOR`, auditado en `ServicioAuditoria` (`CU25`), junto con el cliente HTTP `ClienteEstadisticasGlobalesHttp` (`AutoCloseable`) en `cliente.cu27`.
+  - Mantener las versiones de `pom.xml`, `servidor/pom.xml` y `cliente/pom.xml` sin cambios (`0.2.0-SNAPSHOT` / `1.6.0`) conforme a `D-036` al tratarse de un desarrollo local previo a IT9.
+- **Alternativas:** calcular estadísticas estáticas con datos simulados o desacoplados, o adelantar la subida de versión a `1.7.0-SNAPSHOT`; ambas descartadas para asegurar integración real y respetar el flujo de cierre de iteraciones (`D-027`, `D-036`).
+- **Consecuencias:** todas las métricas reflejan datos reales en memoria en tiempo de ejecución; cuando se integre IT9 con `CU14` y `CU19`, podrán añadirse métricas adicionales de citas o informes si el equipo lo acuerda sin romper este contrato.
+- **Pruebas:** diseño formal en `docs/pruebas/CU27-diseno-pruebas.md` (`CP-CU27-01` a `CP-CU27-28`), `CU27EstadisticasGlobalesParametrizadaTest`, `EstadisticasGlobalesServicioTest`, `EstadisticasGlobalesHttpHandlerTest`, `ClienteEstadisticasGlobalesHttpTest` y `Cu27EstadisticasGlobalesIntegracionTest`.
+- **Trazabilidad:** RF27, D-025, D-027, D-028, D-030, D-036, D-037, D-038.
+
+### Uso de IA
+Se utilizó un agente de IA siguiendo la plantilla `agente.md` para analizar el estado actual de `develop` (`1.6.0`), diseñar e implementar CU27 en servidor y cliente sobre los repositorios existentes, elaborar los diagramas de análisis y diseño, diseñar y parametrizar las pruebas según `D-028` y verificar la compilación, pruebas y cobertura con Maven.

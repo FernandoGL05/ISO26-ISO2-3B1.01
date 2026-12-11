@@ -26,6 +26,7 @@ import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioPrescripcionesDiag
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioPrescripcionesSeguimientoMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioIntegracionesMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioProtocolosMemoria;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioReportesUsoMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioRespuestasEncuestasMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioSeguimientosMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioSesionesMemoria;
@@ -43,6 +44,7 @@ import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAsignacionListaEspera;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAutenticacion;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioCitas;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioEncuestasSatisfaccion;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioEstadisticasGlobales;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioHistorialPruebas;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioIncidencias;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioInformesPrueba;
@@ -320,9 +322,11 @@ public class AplicacionServidor {
                         servicioAutorizacionPermisos,
                         servicioAuditoria);
 
+                RepositorioPacientesMemoria repositorioPacientes =
+                        new RepositorioPacientesMemoria();
                 ServicioGestionPacientes servicioGestionPacientes =
                         new ServicioGestionPacientes(
-                                new RepositorioPacientesMemoria(),
+                                repositorioPacientes,
                                 relojAutenticacion);
                 servidor.registrarGestionPacientes(
                         servicioGestionPacientes,
@@ -404,11 +408,30 @@ public class AplicacionServidor {
                 AutorizadorProtocolos.porSesion(autenticadorSesion),
                 servicioAuditoria);
 
+        RepositorioIntegracionesMemoria repositorioIntegraciones =
+                new RepositorioIntegracionesMemoria();
         servidor.registrarIntegraciones(
                 new ServicioIntegraciones(
-                        new RepositorioIntegracionesMemoria(),
+                        repositorioIntegraciones,
                         Clock.systemDefaultZone()),
                 AutorizadorIntegraciones.porSesion(autenticadorSesion),
+                servicioAuditoria);
+
+        ServicioEstadisticasGlobales servicioEstadisticasGlobales =
+                new ServicioEstadisticasGlobales(
+                        repositorioUsuarios,
+                        repositorioPacientes,
+                        repositorioTiposPrueba,
+                        repositorioProtocolos,
+                        repositorioHorarios,
+                        repositorioListaEspera,
+                        repositorioIntegraciones,
+                        repositorioAuditoria,
+                        new RepositorioReportesUsoMemoria(),
+                        relojAutenticacion.withZone(ZoneId.systemDefault()));
+        servidor.registrarEstadisticasGlobales(
+                servicioEstadisticasGlobales,
+                AutorizadorEstadisticasGlobales.porSesion(autenticadorSesion),
                 servicioAuditoria);
 
         return servidor;
