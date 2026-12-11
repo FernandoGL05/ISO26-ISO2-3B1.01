@@ -23,6 +23,8 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class AuditoriaHttpHandlerIntegracionTest {
 
@@ -75,24 +77,36 @@ class AuditoriaHttpHandlerIntegracionTest {
         }
     }
 
-    @Test
-    void exigeAutenticacionYPermiso() throws Exception {
-        String tokenPaciente = iniciarSesion("paciente1", "paciente123");
+    @ParameterizedTest(name = "{0}: HTTP {1}, motivo {2}")
+    @CsvSource({
+        "sin-token, 401, NO_AUTENTICADO",
+        "token-invalido, 401, NO_AUTENTICADO",
+        "paciente, 403, PROHIBIDO"
+    })
+    void exigeAutenticacionPermisoYAuditaRechazos(
+            String credencial, int estadoEsperado, String motivoEsperado)
+            throws Exception {
+        String token = switch (credencial) {
+            case "sin-token" -> null;
+            case "paciente" -> iniciarSesion("paciente1", "paciente123");
+            default -> credencial;
+        };
 
-        assertEquals(401, consultarAuditoria(null).statusCode());
-        assertEquals(403, consultarAuditoria(tokenPaciente).statusCode());
+        assertEquals(estadoEsperado, consultarAuditoria(token).statusCode());
 
         var rechazos = servicioAuditoria.consultarTodos().stream()
                 .filter(registro ->
                         "CONSULTAR_AUDITORIA".equals(registro.operacion()))
                 .toList();
-        assertEquals(2, rechazos.size());
+        assertEquals(1, rechazos.size());
         assertFalse(rechazos.get(0).exito());
-        assertEquals("NO_AUTENTICADO", rechazos.get(0).motivo());
-        assertEquals("", rechazos.get(0).usuarioId());
-        assertFalse(rechazos.get(1).exito());
-        assertEquals("PROHIBIDO", rechazos.get(1).motivo());
-        assertFalse(rechazos.get(1).usuarioId().isBlank());
+        assertEquals(motivoEsperado, rechazos.get(0).motivo());
+        if ("sin-token".equals(credencial)
+                || "token-invalido".equals(credencial)) {
+            assertEquals("", rechazos.get(0).usuarioId());
+        } else {
+            assertFalse(rechazos.get(0).usuarioId().isBlank());
+        }
     }
 
     @Test

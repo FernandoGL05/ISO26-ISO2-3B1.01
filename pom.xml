@@ -3,7 +3,7 @@
 
   <groupId>es.uclm.esi.iso2.B101</groupId>
   <artifactId>radiodiagnostico</artifactId>
-  <version>0.2.0-SNAPSHOT</version>
+  <version>1.0.0-SNAPSHOT</version>
   <packaging>pom</packaging>
 
   <url>https://example.org/radiodiagnostico</url>
@@ -25,7 +25,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <!-- Versión del módulo servidor de la que depende el cliente (D-036).
          Debe coincidir con la <version> de servidor/pom.xml y cambiarse en el mismo commit. -->
-    <servidor.version>1.6.0-SNAPSHOT</servidor.version>
+    <servidor.version>1.7.0-SNAPSHOT</servidor.version>
   </properties>
 
   <dependencyManagement>
