@@ -4,11 +4,13 @@
 | --- | --- |
 | Caso de uso / requisito | CU12 · creación y consulta de informes de pruebas con imagen opcional |
 | Actores | Médico, paciente |
-| Responsable | Pendiente de asignar |
-| Issues | Pendiente de asociar |
-| Iteración | Pendiente de confirmar |
+| Responsable | Diego Calcerrada Romero |
+| Issues | No hay issue específico en el historial del repositorio; la integración se hizo mediante el PR #23 |
+| Iteración | Integrado fuera de orden antes de la release v0.1.0 (D-027); verificación de autorización planificada en IT7 (D-028) |
 | Fecha de diseño | 11/12/2026, retrospectivo |
-| Integración original | Rama `feature/cu12-informes-prueba` (renumeración CU11 → CU12, D-034) |
+| Integración original | PR #23, 23/11/2026, versión 1.0.0-SNAPSHOT (commit `6dd1d73`, 22/11/2026) |
+| Rama de origen | `feature/cu12-informes-prueba` (renumeración CU11 → CU12 en `cd4bdbb`, D-034) |
+| Versión actual | cliente y servidor 1.4.0 |
 | Rama diseñada | `bugfix/diagramas-cu11-cu13` |
 | Base | `develop` en el commit `b9ef9ed` |
 

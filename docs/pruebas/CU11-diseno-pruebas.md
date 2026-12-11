@@ -4,11 +4,13 @@
 | --- | --- |
 | Caso de uso / requisito | CU11 · consulta de huecos disponibles de la agenda del médico |
 | Actor | Médico |
-| Responsable | Pendiente de asignar |
-| Issues | Pendiente de asociar |
-| Iteración | Pendiente de confirmar |
+| Responsable | Diego Calcerrada Romero |
+| Issues | No hay issue específico en el historial del repositorio; la integración se hizo mediante el PR #23 |
+| Iteración | Integrado fuera de orden antes de la release v0.1.0 (D-027) |
 | Fecha de diseño | 11/12/2026, retrospectivo |
-| Integración original | Rama `feature/cu11-disponibilidad-agendas` (renumeración CU10 → CU11, D-034) |
+| Integración original | PR #23, 23/11/2026, versión 1.0.0-SNAPSHOT (commit `2313b05`, 22/11/2026) |
+| Rama de origen | `feature/cu11-disponibilidad-agendas` (renumeración CU10 → CU11 en `ae3e77c`, D-034) |
+| Versión actual | cliente y servidor 1.4.0 |
 | Rama diseñada | `bugfix/diagramas-cu11-cu13` |
 | Base | `develop` en el commit `b9ef9ed` |
 
