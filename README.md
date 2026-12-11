@@ -53,6 +53,7 @@ Los endpoints protegidos requieren `Authorization: Bearer <token>`. Los endpoint
 | CU12 | Crear informes; el paciente consulta los suyos y el médico los que ha creado; adjuntar o descargar una imagen opcional. | `POST /api/informes-prueba`, `GET /api/informes-prueba`, `GET /api/informes-prueba/medico`, `GET /api/informes-prueba/{id}`, `POST /api/informes-prueba/{id}/imagen`, `GET /api/informes-prueba/{id}/imagen` | Médico asignado a la cita para crear o adjuntar; paciente propietario o médico autor para consultar/descargar. |
 | CU13 | Registrar una prueba como realizada o registrar una incidencia de realización. | `POST /api/realizaciones-prueba` | Médico asignado a la cita. |
 | CU15 | Dar de alta, consultar, modificar y dar de baja pacientes. La baja es lógica para conservar el historial. | `GET, POST /api/pacientes`, `GET, PUT, DELETE /api/pacientes/{id}` | Admisión. |
+| CU26 | Configurar las integraciones con los sistemas externos (SSO, HCE, gestión de pacientes y RIS/PACS): crear, modificar, activar y desactivar. Solo la configuración, sin intercambio de datos (D-038). | `GET, POST /api/integraciones`, `GET, PUT /api/integraciones/{id}`, `POST /api/integraciones/{id}/activacion`, `POST /api/integraciones/{id}/desactivacion` | Administrador. |
 
 ### Sesiones, identidades clínicas y repositorios compartidos
 

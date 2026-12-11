@@ -455,3 +455,50 @@ Se utilizó Claude para analizar los correos de la profesora y los pom y para pr
 
 ### Uso de IA
 Se ha utilizado un agente de IA siguiendo la plantilla `agente.md` para implementar CU21, integrarlo con `CU20`, añadir los diagramas de análisis y diseño en `docs/CU21-protocolos.md`, diseñar y parametrizar pruebas, cerrar IT5 en `1.5.0` y registrar `D-037` sobre `develop`.
+
+## D-038 · Configuración de integraciones hospitalarias (CU26)
+
+- **Fecha:** 11/12/2026 · **Responsable:** Ernesto Morales Mora · **Issues:** #122 (servidor) y #123 (cliente)
+- **Iteración:** IT6. Es el último caso de uso de la iteración y su PR la cierra en `1.6.0` (D-036).
+- **Contexto:** RF26 pide que el administrador configure la integración con los sistemas hospitalarios externos. RT05 nombra esos sistemas: SSO corporativo, Historia Clínica Electrónica (HCE), gestión de pacientes y admisión, y RIS/PACS. RT06 exige interoperabilidad mediante DICOM, HL7 y FHIR, según la integración. La página de requisitos de la wiki indica que hay que separar la configuración administrativa de las integraciones del intercambio de datos.
+
+- **Decisión 1 · Alcance.** CU26 solo guarda y gestiona la **configuración** de cada integración: nombre, sistema externo, protocolo, URL del punto de conexión, tiempo de espera y si está activa. El intercambio real de datos (mensajes HL7, recursos FHIR, estudios DICOM o el inicio de sesión SSO) se describirá en los casos de uso afectados y queda fuera de CU26.
+
+- **Decisión 2 · Protocolos por sistema.** Cada sistema admite solo los protocolos que le corresponden, y cualquier otra combinación se rechaza con 400:
+
+  | Sistema | Protocolos admitidos |
+  | --- | --- |
+  | `SSO` | `OIDC`, `SAML` |
+  | `HCE` | `HL7`, `FHIR` |
+  | `GESTION_PACIENTES` | `HL7`, `FHIR` |
+  | `RIS_PACS` | `DICOM`, `HL7` |
+
+  En RIS/PACS se admite HL7 porque es lo habitual para el intercambio de órdenes y resultados. En SSO se usan los protocolos de identidad federada (OIDC y SAML) en lugar de los de datos clínicos.
+
+- **Decisión 3 · Reglas de configuración:**
+  - La URL debe usar `https` e indicar un servidor, y tiene como máximo 500 caracteres.
+  - La URL **no puede incluir usuario ni contraseña**, porque CU26 no guarda credenciales.
+  - El tiempo de espera debe estar entre 1 y 120 segundos.
+  - El nombre es obligatorio, tiene como máximo 100 caracteres y es único sin distinguir mayúsculas.
+  - Las integraciones se crean **inactivas**, y solo puede haber **una activa por sistema** (409 si ya hay otra).
+  - El sistema de una integración no se cambia; para otro sistema se crea otra integración.
+  - Cada cambio (modificar, activar o desactivar) incrementa la versión y guarda quién lo hizo y cuándo.
+
+- **Decisión 4 · Arquitectura.** Se sigue el mismo patrón que CU17 y CU21:
+  - dominio inmutable: `IntegracionHospitalaria`, con los enumerados `SistemaExterno` y `ProtocoloIntegracion`;
+  - `RepositorioIntegraciones` en memoria, `ServicioIntegraciones` sincronizado e `IntegracionesHttpHandler` en `/api/integraciones`;
+  - `AutorizadorIntegraciones.porSesion` (solo `ADMINISTRADOR`), auditoría con CU25 y `ClienteIntegracionesHttp` en `cliente.cu26`.
+
+- **Alternativas:**
+  - implementar también el intercambio de datos, descartado por el alcance de RF26 y por el plazo;
+  - guardar las credenciales de cada integración, descartado por seguridad: se tendrían que gestionar en un almacén de secretos;
+  - permitir varias integraciones activas por sistema, descartado porque el sistema no sabría cuál usar.
+- **Consecuencias:**
+  - los datos se guardan en memoria y se pierden al reiniciar el servidor;
+  - ningún caso de uso usa todavía las integraciones activas;
+  - el PR sube servidor, cliente y `servidor.version` a `1.6.0` y cierra la IT6, y después se abre la release `v0.2.0`.
+- **Pruebas:** diseño en `docs/pruebas/CU26-diseno-pruebas.md` (casos CP-CU26-xx) y `CU26IntegracionesParametrizadaTest`. Además, pruebas de dominio, del handler HTTP, del cliente y de integración con el servidor real.
+- **Trazabilidad:** RF26, RT05, RT06, D-025, D-027, D-028, D-036, issues #122 y #123.
+
+### Uso de IA
+Se utilizó Claude para analizar RF26, RT05 y RT06, proponer el alcance y las reglas, implementar el caso de uso y diseñar las pruebas. El responsable revisó que las reglas se correspondan con los requisitos y ejecutó la construcción completa en local.
