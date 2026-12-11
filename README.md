@@ -2,7 +2,7 @@
 
 ## Estado y alcance
 
-Proyecto académico en Java 21 y Maven multimódulo, que integra en esta rama, entre otros, los casos de uso CU01–CU09, CU11–CU13 y CU15 descritos en este README. La numeración sigue la decisión D-034: CU10 corresponde a la gestión de solicitudes del médico, que todavía no está integrada en `develop`. El servidor expone una API HTTP/JSON; la aplicación de consola cliente implementa únicamente CU01 (inicio, consulta y cierre de sesión). Los demás casos de uso se pueden probar mediante sus endpoints HTTP.
+Proyecto académico en Java 21 y Maven multimódulo, con los casos de uso CU01–CU12 integrados en esta rama. El servidor expone una API HTTP/JSON; la aplicación de consola cliente implementa únicamente CU01 (inicio, consulta y cierre de sesión). Los demás casos de uso se pueden probar mediante sus endpoints HTTP.
 
 Esta versión usa repositorios en memoria, HTTP sin TLS, cuentas ficticias y un proveedor SSO simulado solo para demostración. No es un sistema clínico ni debe exponerse fuera de la máquina local.
 
@@ -48,6 +48,7 @@ Los endpoints protegidos requieren `Authorization: Bearer <token>`. Los endpoint
 | CU07 | Consultar seguimientos y su detalle. | `GET /api/seguimientos`, `GET /api/seguimientos/{id}` | Paciente propietario. |
 | CU08 | Registrar y consultar prescripciones de pruebas diagnósticas. | `POST /api/prescripciones-pruebas`, `GET /api/prescripciones-pruebas`, `GET /api/prescripciones-pruebas/{id}` | Médico autenticado y autorizado para el paciente vinculado. |
 | CU09 | Registrar y consultar prescripciones de seguimiento periódico y necesidades de cita. | `POST /api/prescripciones-seguimiento`, `GET /api/prescripciones-seguimiento`, `GET /api/prescripciones-seguimiento/{id}`, `GET /api/prescripciones-seguimiento/{id}/necesidades-cita` | Médico autenticado y autorizado para el paciente vinculado. |
+| CU10 | Consultar las solicitudes de pruebas del médico filtrando por estado y cambiar su estado (PENDIENTE → CITADA/CANCELADA, CITADA → REALIZADA/CANCELADA; cancelar exige motivo). | `GET /api/prescripciones-pruebas?estado=…`, `POST /api/prescripciones-pruebas/{id}/estado` | Médico autor de la solicitud. |
 | CU11 | Consultar huecos disponibles para un tipo de prueba en un intervalo de un único día. | `GET /api/agendas/disponibilidad?tipoPrueba=…&desde=…&hasta=…&duracionMinutos=…` | Médico autenticado. |
 | CU12 | Crear informes; el paciente consulta los suyos y el médico los que ha creado; adjuntar o descargar una imagen opcional. | `POST /api/informes-prueba`, `GET /api/informes-prueba`, `GET /api/informes-prueba/medico`, `GET /api/informes-prueba/{id}`, `POST /api/informes-prueba/{id}/imagen`, `GET /api/informes-prueba/{id}/imagen` | Médico asignado a la cita para crear o adjuntar; paciente propietario o médico autor para consultar/descargar. |
 | CU13 | Registrar una prueba como realizada o registrar una incidencia de realización. | `POST /api/realizaciones-prueba` | Médico asignado a la cita. |
@@ -61,12 +62,12 @@ La configuración actual relaciona `USR-001` con `paciente-1` y `USR-002` con `m
 
 La fábrica comparte repositorios donde un flujo necesita reflejarse en otro caso de uso:
 
-- Las citas son compartidas por CU02, CU11, CU12 y CU13.
-- El historial de pruebas es compartido por CU04, CU12 y CU13.
-- Las incidencias son compartidas por CU05 y CU13.
-- CU13 → CU04: registrar una realización actualiza el historial consultable por el paciente.
-- CU13 → CU12: el médico asignado puede crear un informe sobre la prueba resultante; el paciente propietario puede consultarlo.
-- CU13 → CU05: la incidencia de realización aparece en las incidencias del paciente.
+- Las citas son compartidas por CU02, CU10, CU11 y CU12.
+- El historial de pruebas es compartido por CU04, CU11 y CU12.
+- Las incidencias son compartidas por CU05 y CU12.
+- CU12 → CU04: registrar una realización actualiza el historial consultable por el paciente.
+- CU12 → CU11: el médico asignado puede crear un informe sobre la prueba resultante; el paciente propietario puede consultarlo.
+- CU12 → CU05: la incidencia de realización aparece en las incidencias del paciente.
 
 Los repositorios son independientes en memoria y se pierden al detener el proceso.
 
@@ -144,7 +145,7 @@ Invoke-RestMethod -Method Post -Uri "$base/api/encuestas/DEMO-ENCUESTA-SATISFACC
   -Body (@{ puntuacion = 5; comentario = 'Demostracion academica' } | ConvertTo-Json -Compress)
 ```
 
-### CU08, CU09 y CU11 para el médico
+### CU08–CU10 para el médico
 
 ```powershell
 $loginMedico = Invoke-RestMethod -Method Post -Uri "$base/api/auth/login" `
@@ -178,7 +179,7 @@ $consultaAgenda = "$base/api/agendas/disponibilidad?tipoPrueba=TAC&desde=$([uri]
 Invoke-RestMethod -Method Get -Uri $consultaAgenda -Headers $medico
 ```
 
-### CU13 → CU04 y CU12: realizar una prueba, verla en el historial y crear el informe
+### CU12 → CU04 y CU11: realizar una prueba, verla en el historial y crear el informe
 
 ```powershell
 $realizacion = Invoke-RestMethod -Method Post -Uri "$base/api/realizaciones-prueba" `
@@ -199,9 +200,9 @@ $informe = Invoke-RestMethod -Method Post -Uri "$base/api/informes-prueba" `
 Invoke-RestMethod -Method Get -Uri "$base/api/informes-prueba" -Headers $paciente
 ```
 
-La cita `DEMO-CITA-CU12` está asignada a `medico-1` y pertenece a `paciente-1`. La respuesta de CU13 proporciona el `id` de la prueba que se usa al crear el informe con CU12.
+La cita `DEMO-CITA-CU12` está asignada a `medico-1` y pertenece a `paciente-1`. La respuesta de CU12 proporciona el `id` de la prueba que se usa al crear el informe con CU11.
 
-### CU13 → CU05: registrar incidencia y consultarla como paciente
+### CU12 → CU05: registrar incidencia y consultarla como paciente
 
 ```powershell
 Invoke-RestMethod -Method Post -Uri "$base/api/realizaciones-prueba" `
@@ -239,15 +240,13 @@ La primera petición cierra la sesión; la segunda debe responder `401 Unauthori
 Además de las instrucciones de arranque y las credenciales anteriores, `--demo` carga en los mismos repositorios compartidos:
 
 - Una cita realizada y su entrada de historial, con fechas relativas al arranque.
-- `DEMO-CITA-CU12`, asignada a `medico-1` y perteneciente a `paciente-1`, para el flujo CU13 → CU04 → CU12.
-- `DEMO-CITA-INCIDENCIA`, asociada al mismo paciente y médico, para el flujo CU13 → CU05.
-- Una notificación de preparación vinculada a la cita de CU13, una incidencia ficticia, una encuesta y un seguimiento.
+- `DEMO-CITA-CU12`, asignada a `medico-1` y perteneciente a `paciente-1`, para el flujo CU12 → CU04 → CU11.
+- `DEMO-CITA-INCIDENCIA`, asociada al mismo paciente y médico, para el flujo CU12 → CU05.
+- Una notificación de preparación vinculada a la cita de CU12, una incidencia ficticia, una encuesta y un seguimiento.
 
-La fecha de `DEMO-CITA-CU12` está fijada dos días después del arranque; el servicio CU13 no comprueba que la hora de realización sea posterior o igual a la cita. Por tanto, este dato sirve para la demostración del flujo, pero no acredita una validación temporal clínica.
+La fecha de `DEMO-CITA-CU12` está fijada dos días después del arranque; el servicio CU12 no comprueba que la hora de realización sea posterior o igual a la cita. Por tanto, este dato sirve para la demostración del flujo, pero no acredita una validación temporal clínica.
 
-## CDU11: consulta de disponibilidad de agendas
-
-Documentación: [diagramas de análisis y diseño](docs/CU11-disponibilidad-agendas.md) y [diseño de pruebas](docs/pruebas/CU11-diseno-pruebas.md).
+## Consulta de disponibilidad de agendas
 
 El personal médico puede consultar los huecos libres de su agenda diaria mediante:
 
@@ -260,9 +259,7 @@ Sustituye `AAAA-MM-DD` por la fecha de un mismo día. La identidad del médico s
 
 Las citas asociadas al médico bloquean intervalos de la duración indicada; las citas canceladas no bloquean huecos. Para asociar una cita a un médico se utiliza el constructor de `Cita` que recibe `medicoId`. Las citas antiguas creadas sin esa asociación no se atribuyen a ninguna agenda. No hay horarios laborales configurados: el servicio calcula huecos dentro del intervalo solicitado, sin modelar turnos reales.
 
-## CDU12: informes de pruebas
-
-Documentación: [diagramas de análisis y diseño](docs/CU12-informes-prueba.md) y [diseño de pruebas](docs/pruebas/CU12-diseno-pruebas.md).
+## CDU11: informes de pruebas
 
 - `POST /api/informes-prueba`: solo el médico autenticado asignado a la cita vinculada a la prueba realizada puede crear el informe, con `pruebaId`, `hallazgos` y `conclusion` en JSON. La cita debe constar como realizada y coincidir con el paciente y el tipo de prueba del historial. Si no puede acreditarse esa relación, se rechaza la operación. La fecha de creación la establece el servidor.
 - `GET /api/informes-prueba`: el paciente autenticado consulta sus informes.
@@ -273,9 +270,7 @@ Documentación: [diagramas de análisis y diseño](docs/CU12-informes-prueba.md)
 
 Las imágenes se almacenan en memoria, tienen un tamaño máximo de 5 MiB y se comprueba que la firma binaria coincida con PNG o JPEG. El repositorio en memoria no conserva los informes ni las imágenes al reiniciar el proceso.
 
-## CDU13: registrar realización de prueba o incidencia
-
-Documentación: [diagramas de análisis y diseño](docs/CU13-realizacion-prueba.md) y [diseño de pruebas](docs/pruebas/CU13-diseno-pruebas.md).
+## CDU12: registrar realización de prueba o incidencia
 
 El médico asignado a una cita puede registrar el resultado de su realización:
 
@@ -288,7 +283,7 @@ Content-Type: application/json
 ```
 
 La respuesta registra la prueba en el historial del paciente y cambia el estado de la cita a `REALIZADA`. No se permite registrar por segunda vez una prueba ya realizada ni registrar resultados de citas canceladas o asignadas a otro médico.
-El servicio no valida la fecha/hora de la cita frente al momento actual; la validación temporal sigue pendiente de contrastarse con los requisitos de CU13.
+El servicio no valida la fecha/hora de la cita frente al momento actual; la validación temporal sigue pendiente de contrastarse con los requisitos de CU12.
 
 Si la prueba no pudo completarse, se puede registrar una incidencia asociada a la cita:
 
@@ -312,7 +307,7 @@ Las citas se conservan en memoria durante la vida del servidor y se pierden al r
 
 ## Pruebas y estado verificado
 
-El estado documentado de la rama es de **298 pruebas superadas**: 249 del servidor y 49 del cliente. `mvn clean verify` y las comprobaciones configuradas de JaCoCo finalizaron correctamente. No se publica aquí un porcentaje de cobertura. Existen pruebas de integración HTTP para CU01, las autorizaciones de los casos de uso, la carga de fixtures de demostración y los flujos CU13 → CU04/CU05/CU12. El cliente de consola y la API se han arrancado manualmente; también se comprobaron login, consulta de sesión, logout y SSO simulado.
+El estado documentado de la rama es de **298 pruebas superadas**: 249 del servidor y 49 del cliente. `mvn clean verify` y las comprobaciones configuradas de JaCoCo finalizaron correctamente. No se publica aquí un porcentaje de cobertura. Existen pruebas de integración HTTP para CU01, las autorizaciones de los casos de uso, la carga de fixtures de demostración y los flujos CU12 → CU04/CU05/CU11. El cliente de consola y la API se han arrancado manualmente; también se comprobaron login, consulta de sesión, logout y SSO simulado.
 
 ## Limitaciones actuales
 
@@ -320,9 +315,9 @@ El estado documentado de la rama es de **298 pruebas superadas**: 249 del servid
 - El SSO es un proveedor simulado disponible exclusivamente con `--demo`; no hay SSO externo.
 - Las cuentas, asociaciones y datos de demostración son ficticios.
 - El servidor es HTTP, está limitado a la interfaz local y tiene finalidad académica; no ofrece TLS ni está preparado para uso clínico o producción.
-- La interfaz de consola cliente cubre CU01; CU02–CU09, CU11–CU13 y CU15 se acceden mediante HTTP.
+- La interfaz de consola cliente cubre CU01; CU02–CU12 se acceden mediante HTTP.
 - CU09 genera necesidades de citas, pero no crea automáticamente citas ni registros de CU07.
 - No se generan automáticamente todas las notificaciones que podrían derivarse de las operaciones.
 - Las agendas no tienen horarios laborales configurados.
-- CU13 no contrasta temporalmente la fecha de la cita con el momento del registro; validar este comportamiento frente a los requisitos sigue pendiente.
+- CU12 no contrasta temporalmente la fecha de la cita con el momento del registro; validar este comportamiento frente a los requisitos sigue pendiente.
 - Las pruebas existentes cubren integraciones y escenarios principales, no todas las operaciones, combinaciones de permisos ni casos límite posibles.
