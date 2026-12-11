@@ -5,7 +5,7 @@
 | Caso de uso / requisito | CU13 · registro de prueba realizada o de incidencia de realización |
 | Actor | Médico |
 | Responsable | Diego Calcerrada Romero |
-| Issues | No hay issue específico en el historial del repositorio; la integración se hizo mediante el PR #23 |
+| Issues | #80 (Servidor), #81 (Cliente) |
 | Iteración | Integrado fuera de orden antes de la release v0.1.0 (D-027); verificación de autorización planificada en IT7 (D-028) |
 | Fecha de diseño | 11/12/2026, retrospectivo |
 | Integración original | PR #23, 23/11/2026, versión 1.0.0-SNAPSHOT (commit `a788869`, 22/11/2026) |
