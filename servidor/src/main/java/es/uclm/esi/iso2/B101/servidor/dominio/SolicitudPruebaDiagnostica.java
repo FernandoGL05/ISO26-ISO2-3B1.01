@@ -11,7 +11,8 @@ public final class SolicitudPruebaDiagnostica {
     private final String justificacion;
     private final PrioridadPrueba prioridad;
     private final LocalDateTime fecha;
-    private final EstadoSolicitudPrueba estado;
+    private EstadoSolicitudPrueba estado;
+    private String motivoEstado;
 
     public SolicitudPruebaDiagnostica(
             String id,
@@ -77,8 +78,34 @@ public final class SolicitudPruebaDiagnostica {
         return fecha;
     }
 
-    public EstadoSolicitudPrueba getEstado() {
+    public synchronized EstadoSolicitudPrueba getEstado() {
         return estado;
+    }
+
+    /** Motivo del último cambio de estado; cadena vacía si no se ha indicado. */
+    public synchronized String getMotivoEstado() {
+        return motivoEstado == null ? "" : motivoEstado;
+    }
+
+    /**
+     * Cambia el estado de la solicitud (CU10). Cancelar exige un motivo.
+     *
+     * @throws IllegalArgumentException si el estado es nulo o falta el motivo de cancelación
+     * @throws IllegalStateException si la transición no está permitida
+     */
+    public synchronized void cambiarEstado(EstadoSolicitudPrueba nuevo, String motivo) {
+        if (nuevo == null) {
+            throw new IllegalArgumentException("estado no puede ser nulo");
+        }
+        if (nuevo == EstadoSolicitudPrueba.CANCELADA && (motivo == null || motivo.isBlank())) {
+            throw new IllegalArgumentException("motivo obligatorio para cancelar");
+        }
+        if (!estado.puedePasarA(nuevo)) {
+            throw new IllegalStateException(
+                    "Transición no permitida: " + estado + " -> " + nuevo);
+        }
+        this.estado = nuevo;
+        this.motivoEstado = motivo == null || motivo.isBlank() ? null : motivo.strip();
     }
 
     private static void validarObligatorio(String valor, String nombre) {
