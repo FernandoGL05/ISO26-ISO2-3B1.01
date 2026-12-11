@@ -7,7 +7,7 @@ CU10 permite al médico autenticado consultar las solicitudes de pruebas diagnó
 - Actor principal: médico.
 - Precondición: sesión válida de CU01 y asociación clínica del médico. Para cambiar el estado, la solicitud debe existir y ser del médico de la sesión.
 - Postcondición de éxito: la solicitud queda en el nuevo estado, con el motivo del cambio si se indicó, y la operación queda auditada (CU25).
-- Trazabilidad: issues #63 (servidor) y #62 (cliente) ; decisión D-034. Iteración IT5. Cliente y servidor 1.5.0.
+- Trazabilidad: issues #63 (servidor) y #62 (cliente) ; decisión D-035. Iteración IT5. Cliente y servidor 1.5.0.
 
 ### Diagrama de actividades (análisis)
 

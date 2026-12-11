@@ -205,10 +205,10 @@ La relación entre `ClienteProtocolosHttp` y `ProtocolosHttpHandler` representa 
 | CU20 | Valida que `tipoPruebaId` exista en `RepositorioTiposPruebaMemoria` dentro de `AplicacionServidor`. |
 | CU25 | Registra auditoría de operaciones administrativas y rechazos `403` mediante `ServicioAuditoria`. |
 
-La persistencia es en memoria (`RepositorioProtocolosMemoria`). Se mantienen las versiones actuales de `develop` (`1.5.0` en `servidor` y `cliente`, y `0.2.0-SNAPSHOT` en raíz/`<parent>`) tras haberse integrado `CU10` (`D-035`).
+La persistencia es en memoria (`RepositorioProtocolosMemoria`). Al cerrar IT5 junto a `CU10` (`D-035`), esta PR pasa `servidor/pom.xml`, `cliente/pom.xml` y `<servidor.version>` del `pom.xml` raíz de `1.5.0-SNAPSHOT` a **`1.5.0`** (manteniendo el raíz/`<parent>` en `0.2.0-SNAPSHOT`) conforme a `D-036`.
 
 ## 7. Pruebas y trazabilidad
 
 - Diseño formal de pruebas: [CU21-diseno-pruebas.md](pruebas/CU21-diseno-pruebas.md) (`26` casos parametrizados `CP-CU21-01`..`26` en `CU21ProtocolosParametrizadaTest`).
 - Cobertura adicional: `ProtocoloTest`, `ServicioProtocolosTest` (concurrencia y versionado), `ProtocolosHttpHandlerTest`, `ClienteProtocolosHttpTest` y `ProtocolosIntegracionTest` (integrado con catálogo real de CU20, login real y `/api/auditoria`).
-- Validación local del 11/12/2026 (`mvn -B clean verify` sobre `origin/develop` `8838877`, versiones `1.5.0` y raíz `0.2.0-SNAPSHOT`): `BUILD SUCCESS`; `799` pruebas del servidor (`234` clases) y `158` del cliente (`60` clases) (`957` totales), sin fallos, errores ni omitidas, cumpliendo JaCoCo obligatorio (`All coverage checks have been met.`).
+- Validación local del 11/12/2026 (`mvn -B clean verify` sobre `origin/develop` `e0752c4`, versiones `1.5.0` en `servidor`, `cliente` y `<servidor.version>` y raíz `0.2.0-SNAPSHOT`): `BUILD SUCCESS`; `799` pruebas del servidor (`234` clases) y `158` del cliente (`60` clases) (`957` totales), sin fallos, errores ni omitidas, cumpliendo JaCoCo obligatorio (`All coverage checks have been met.`).

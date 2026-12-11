@@ -83,7 +83,7 @@ Casos de límites de versión sobre `Protocolo`:
 ## e. Ejecución
 
 - **Fecha:** 2026-12-11
-- **Rama / Commit verificado:** `feature/CU21-configurar-protocolos` (sincronizada con `origin/develop` `8838877`)
+- **Rama / Commit verificado:** `feature/CU21-configurar-protocolos` (sincronizada con `origin/develop` `e0752c4`)
 - **Comando:** `mvn -B clean verify`
 - **Resultado:** `BUILD SUCCESS`
   - `servidor` (`1.5.0`): `Tests run: 799, Failures: 0, Errors: 0, Skipped: 0` (`26` casos parametrizados en `CU21ProtocolosParametrizadaTest`); JaCoCo (`234` clases): `All coverage checks have been met.`

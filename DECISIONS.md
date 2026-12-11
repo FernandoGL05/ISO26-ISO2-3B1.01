@@ -421,15 +421,37 @@ Se utilizó Claude para analizar el código de CU08, proponer los estados y tran
 El responsable revisó que se cumplieran los requisitos especificados y que la construcción se realizara de forma clara y limpia.
 mvn -B clean verify pasa correctamente todos los test y el programa se ejecuta correctamente.
 
-## D-037 · Configuración de protocolos clínicos y técnicos (CU21)
-- **Fecha:** 11/12/2026 · **Responsable:** Javier Herreros Pinilla · **Issues:** #66 y #72
-- **Contexto:** el actor Administrador necesita configurar protocolos clínicos y técnicos asociados a tipos de prueba (`RF21`/`CU21`) siguiendo la plantilla `agente.md`, integrado con la autenticación común (`CU01`), el catálogo real de tipos de prueba (`CU20`) y la auditoría (`CU25`), e incluyendo los diagramas de análisis y diseño homogéneos con el resto del proyecto (en línea con la PR `#110` de diagramas de `CU20` y `CU22`). Dado que `CU10` (`D-035`) ya ha subido `develop` a `1.5.0`, esta PR mantiene las versiones actuales de `develop` (`0.2.0-SNAPSHOT` / `1.5.0`) conforme a `D-027`.
-- **Decisión:** implementar `Protocolo` con versionado incremental al actualizar, `RepositorioProtocolos` en memoria, `ServicioProtocolos` sincronizado conectado en `AplicacionServidor` mediante `id -> repositorioTiposPrueba.buscarPorId(id).isPresent()` con el catálogo de `CU20`, `ProtocolosHttpHandler` (`/api/protocolos`) protegido con `AutorizadorProtocolos.porSesion(AutenticadorSesion)` para `Rol.ADMINISTRADOR` y conectado a `ServicioAuditoria`, `ClienteProtocolosHttp` (`AutoCloseable`) en `cliente.cu21`, y documentación con diagramas Mermaid (`flowchart TD`, `sequenceDiagram`, `classDiagram`) en `docs/CU21-protocolos.md`.
-- **Alternativas:** mantener el predicado genérico sin validar contra `RepositorioTiposPruebaMemoria` o volver a incrementar la versión por encima de `1.5.0` dentro de IT5.
-- **Motivo:** garantizar la integración efectiva entre `CU21` y `CU20` en `develop`, completar la documentación de análisis y diseño (`CU08`, `CU20`, `CU22` y `CU21`) y respetar `D-027` y `D-035` manteniendo `1.5.0` en `servidor` y `cliente`.
-- **Consecuencias:** se mantienen intactos `pom.xml` (`0.2.0-SNAPSHOT`), `servidor/pom.xml` (`1.5.0`) y `cliente/pom.xml` (`1.5.0`) respecto a `develop`; las pruebas de integración crean primero un tipo de prueba real de `CU20` antes de configurar el protocolo; almacenamiento volátil en memoria.
-- **Trazabilidad:** D-004, D-005, D-006, D-025, D-027, D-028, D-029, D-030, D-034, D-035; issues #66 y #72; PR #60 y PR #110.
+
+## D-036 · Versiones -SNAPSHOT en develop y dependencia del cliente con el servidor
+
+- **Fecha:** 11/12/2026.
+- **Iteración:** IT5 (en curso).
+- **Contexto:** la profesora revisó el repositorio el 11/12 e hizo tres observaciones. En develop, los módulos estaban en una versión sin `-SNAPSHOT` (`1.4.0`, y después `1.5.0`) aunque había trabajo en desarrollo. El cliente dependía del servidor con `${project.version}`, que es la versión del propio cliente y solo funcionaba porque ambas coincidían. La regla de versiones de la página Planificación tenía que decir lo mismo que los pom. En un segundo correo aclaró que cada módulo tiene su propia versión y que el cliente debe depender de la versión del servidor, mediante una propiedad `servidor.version` en el pom raíz o escribiendo la versión directamente. Además, el PR #105 (CU10) subió los módulos a `1.5.0` antes de cerrar la IT5, porque el CU21 (PR #60) todavía no se había integrado. Esta decisión modifica la Decisión 2 de D-027.
+
+- **Decisión 1 · -SNAPSHOT en desarrollo.** Mientras una iteración está abierta, cliente y servidor llevan en develop la versión de esa iteración con `-SNAPSHOT`. El `-SNAPSHOT` solo se quita en el PR que cierra la iteración (`X.Y.0`) o en una release. Inmediatamente después, una rama `chore/version-X.(Y+1).0-SNAPSHOT` con su PR pasa develop a la siguiente versión en desarrollo. Los PR de cada caso de uso no modifican la versión; solo lo hace el PR que cierra la iteración.
+
+- **Decisión 2 · Corrección de la IT5.** La `1.5.0` no se publicó en ninguna release ni etiqueta, así que los módulos vuelven a `1.5.0-SNAPSHOT`. El PR del CU21 (#60), último caso de uso de la IT5, deja los módulos y `servidor.version` en `1.5.0` y cierra la iteración. Después, `chore/version-1.6.0-SNAPSHOT`.
+
+- **Decisión 3 · Dependencia del cliente.** El pom raíz define la propiedad `servidor.version`, y la dependencia del cliente con el servidor usa `${servidor.version}`. Cada módulo conserva su propia `<version>`. Cuando cambia la versión del servidor, `servidor.version` se actualiza en el mismo commit.
+
+- **Decisión 4 · Versión del proyecto y versión de los módulos.** El pom raíz (`radiodiagnostico`) sigue la numeración de las releases de `main`: `0.1.0`, `0.2.0` y `1.0.0`, con `-SNAPSHOT` entre una y otra. Los módulos siguen la de las iteraciones (`1.x.0`). Son dos números distintos a propósito: el primero identifica el entregable publicado y el segundo el incremento de cada iteración (D-027). Cada release anota la correspondencia entre ambos. Plan restante: IT6 cierra en `1.6.0` → release `v0.2.0` (proyecto `0.2.0`, módulos `1.6.0`) → develop pasa a proyecto `1.0.0-SNAPSHOT` y módulos `1.7.0-SNAPSHOT` → IT9 cierra en `1.7.0` → release `v1.0.0`.
+
+- **Alternativas:** mantener `${project.version}`; usar `${project.parent.version}`, que la profesora descartó en su segundo correo; o igualar la numeración de los módulos con la del proyecto, lo que obligaría a renumerar las iteraciones ya cerradas.
+- **Motivo:** que develop indique en todo momento qué está en desarrollo y qué está cerrado, y que la dependencia del cliente apunte de forma explícita a la versión del servidor.
+- **Consecuencias:** se actualizan los pom (módulos en `1.5.0-SNAPSHOT` y propiedad `servidor.version`), la regla de versiones de la página Planificación, el dibujo de ramas de la página Home de la wiki (`release/X.Y.Z`) y la guía de versionado del equipo. El PR del CU21 renumera su decisión a D-037. Se corrige también la referencia a la decisión del CU10 en `docs/CU10-gestionar-solicitudes.md` (D-035).
+- **Trazabilidad:** D-027, D-035, PR #87, PR #105, PR #60.
 
 ### Uso de IA
-Se ha utilizado un agente de IA siguiendo la plantilla `agente.md` para implementar CU21, integrarlo con `CU20`, añadir los diagramas de análisis y diseño en `docs/CU21-protocolos.md`, diseñar y parametrizar pruebas y actualizar `D-037` tras sincronizar la PR `#60` con `develop`.
+Se utilizó Claude para analizar los correos de la profesora y los pom y para proponer los cambios. El equipo los revisó antes de integrarlos.
 
+## D-037 · Configuración de protocolos clínicos y técnicos (CU21)
+- **Fecha:** 11/12/2026 · **Responsable:** Javier Herreros Pinilla · **Issues:** #66 y #72
+- **Contexto:** el actor Administrador necesita configurar protocolos clínicos y técnicos asociados a tipos de prueba (`RF21`/`CU21`) siguiendo la plantilla `agente.md`, integrado con la autenticación común (`CU01`), el catálogo real de tipos de prueba (`CU20`) y la auditoría (`CU25`), e incluyendo los diagramas de análisis y diseño homogéneos con el resto del proyecto (PR `#110`). Como último caso de uso de IT5, esta PR cierra la iteración pasando los módulos y `servidor.version` de `1.5.0-SNAPSHOT` a `1.5.0` conforme a `D-036`.
+- **Decisión:** implementar `Protocolo` con versionado incremental al actualizar, `RepositorioProtocolos` en memoria, `ServicioProtocolos` sincronizado conectado en `AplicacionServidor` mediante `id -> repositorioTiposPrueba.buscarPorId(id).isPresent()` con el catálogo de `CU20`, `ProtocolosHttpHandler` (`/api/protocolos`) protegido con `AutorizadorProtocolos.porSesion(AutenticadorSesion)` para `Rol.ADMINISTRADOR` y conectado a `ServicioAuditoria`, `ClienteProtocolosHttp` (`AutoCloseable`) en `cliente.cu21`, documentación con diagramas Mermaid (`flowchart TD`, `sequenceDiagram`, `classDiagram`) en `docs/CU21-protocolos.md`, y cierre de IT5 fijando `1.5.0` en `servidor/pom.xml`, `cliente/pom.xml` y `<servidor.version>` del `pom.xml` raíz.
+- **Alternativas:** mantener el predicado genérico sin validar contra `RepositorioTiposPruebaMemoria` o dejar las versiones en `1.5.0-SNAPSHOT` tras cerrar IT5.
+- **Motivo:** garantizar la integración efectiva entre `CU21` y `CU20` en `develop`, completar los diagramas de análisis y diseño y cerrar IT5 en `1.5.0` según `D-027` y `D-036`.
+- **Consecuencias:** se actualizan `servidor/pom.xml`, `cliente/pom.xml` y `<servidor.version>` en `pom.xml` raíz de `1.5.0-SNAPSHOT` a `1.5.0` (manteniendo el raíz y `<parent>` en `0.2.0-SNAPSHOT`); las pruebas de integración crean primero un tipo de prueba real de `CU20` antes de configurar el protocolo; almacenamiento volátil en memoria.
+- **Trazabilidad:** D-004, D-005, D-006, D-025, D-027, D-028, D-029, D-030, D-034, D-035, D-036; issues #66 y #72; PR #60 y PR #110.
+
+### Uso de IA
+Se ha utilizado un agente de IA siguiendo la plantilla `agente.md` para implementar CU21, integrarlo con `CU20`, añadir los diagramas de análisis y diseño en `docs/CU21-protocolos.md`, diseñar y parametrizar pruebas, cerrar IT5 en `1.5.0` y registrar `D-037` sobre `develop`.
