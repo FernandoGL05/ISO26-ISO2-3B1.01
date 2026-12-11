@@ -365,6 +365,7 @@ Se ha utilizado ChatGPT como apoyo para revisar la configuración existente de J
 
 ### Uso de IA
 Se utilizó Claude para analizar el código existente de CU11, CU22 y CU23, proponer el diseño (agenda generada desde los horarios en lugar de huecos manuales), implementar el caso de uso, diseñar las pruebas y comprobar que detectan defectos introducidos a propósito. Ernesto revisó el diseño, los resultados esperados según RF17 y ejecutó `mvn -B clean verify`.
+
 ## D-034 · Gestión de citas (CU16)
 - **Fecha:** 09/12/2026.
 - **Iteración:** IT4 — Construcción.
