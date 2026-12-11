@@ -7,7 +7,7 @@ CU21 permite al administrador del sistema crear, consultar, listar por tipo de p
 - Actor principal: administrador (`Rol.ADMINISTRADOR`).
 - Precondición: sesión válida de CU01 (`AutenticadorSesion`) con rol `ADMINISTRADOR`. Para dar de alta o actualizar un protocolo, el `tipoPruebaId` debe existir en el catálogo de CU20 (`RepositorioTiposPrueba`).
 - Postcondición de éxito: protocolo almacenado con identificador `PROT-*`, código único, versión inicial `1` (incrementada en `+1` en cada actualización) y estado activo/inactivo registrado en auditoría (CU25).
-- Trazabilidad: issues #66 y #72; PR #60; decisión `D-036`. Iteración IT5.
+- Trazabilidad: issues #66 y #72; PR #60; decisión `D-037`. Iteración IT5.
 
 ### Diagrama de actividades (análisis)
 

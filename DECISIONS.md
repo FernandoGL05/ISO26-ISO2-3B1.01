@@ -421,7 +421,7 @@ Se utilizó Claude para analizar el código de CU08, proponer los estados y tran
 El responsable revisó que se cumplieran los requisitos especificados y que la construcción se realizara de forma clara y limpia.
 mvn -B clean verify pasa correctamente todos los test y el programa se ejecuta correctamente.
 
-## D-036 · Configuración de protocolos clínicos y técnicos (CU21)
+## D-037 · Configuración de protocolos clínicos y técnicos (CU21)
 - **Fecha:** 11/12/2026 · **Responsable:** Javier Herreros Pinilla · **Issues:** #66 y #72
 - **Contexto:** el actor Administrador necesita configurar protocolos clínicos y técnicos asociados a tipos de prueba (`RF21`/`CU21`) siguiendo la plantilla `agente.md`, integrado con la autenticación común (`CU01`), el catálogo real de tipos de prueba (`CU20`) y la auditoría (`CU25`), e incluyendo los diagramas de análisis y diseño homogéneos con el resto del proyecto (en línea con la PR `#110` de diagramas de `CU20` y `CU22`). Dado que `CU10` (`D-035`) ya ha subido `develop` a `1.5.0`, esta PR mantiene las versiones actuales de `develop` (`0.2.0-SNAPSHOT` / `1.5.0`) conforme a `D-027`.
 - **Decisión:** implementar `Protocolo` con versionado incremental al actualizar, `RepositorioProtocolos` en memoria, `ServicioProtocolos` sincronizado conectado en `AplicacionServidor` mediante `id -> repositorioTiposPrueba.buscarPorId(id).isPresent()` con el catálogo de `CU20`, `ProtocolosHttpHandler` (`/api/protocolos`) protegido con `AutorizadorProtocolos.porSesion(AutenticadorSesion)` para `Rol.ADMINISTRADOR` y conectado a `ServicioAuditoria`, `ClienteProtocolosHttp` (`AutoCloseable`) en `cliente.cu21`, y documentación con diagramas Mermaid (`flowchart TD`, `sequenceDiagram`, `classDiagram`) en `docs/CU21-protocolos.md`.
@@ -431,5 +431,5 @@ mvn -B clean verify pasa correctamente todos los test y el programa se ejecuta c
 - **Trazabilidad:** D-004, D-005, D-006, D-025, D-027, D-028, D-029, D-030, D-034, D-035; issues #66 y #72; PR #60 y PR #110.
 
 ### Uso de IA
-Se ha utilizado un agente de IA siguiendo la plantilla `agente.md` para implementar CU21, integrarlo con `CU20`, añadir los diagramas de análisis y diseño en `docs/CU21-protocolos.md`, diseñar y parametrizar pruebas y actualizar `D-036` tras sincronizar la PR `#60` con `develop`.
+Se ha utilizado un agente de IA siguiendo la plantilla `agente.md` para implementar CU21, integrarlo con `CU20`, añadir los diagramas de análisis y diseño en `docs/CU21-protocolos.md`, diseñar y parametrizar pruebas y actualizar `D-037` tras sincronizar la PR `#60` con `develop`.
 
