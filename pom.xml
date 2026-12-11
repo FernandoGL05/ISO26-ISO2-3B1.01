@@ -3,7 +3,7 @@
 
   <groupId>es.uclm.esi.iso2.B101</groupId>
   <artifactId>radiodiagnostico</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
   <packaging>pom</packaging>
 
   <url>https://example.org/radiodiagnostico</url>
@@ -23,6 +23,9 @@
   <properties>
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <!-- Versión del módulo servidor de la que depende el cliente (D-036).
+         Debe coincidir con la <version> de servidor/pom.xml y cambiarse en el mismo commit. -->
+    <servidor.version>1.6.0</servidor.version>
   </properties>
 
   <dependencyManagement>
@@ -73,7 +76,7 @@
               <goal>check</goal>
             </goals>
             <configuration>
-              <haltOnFailure>false</haltOnFailure>
+              <haltOnFailure>true</haltOnFailure>
               <rules>
                 <rule>
                   <element>BUNDLE</element>

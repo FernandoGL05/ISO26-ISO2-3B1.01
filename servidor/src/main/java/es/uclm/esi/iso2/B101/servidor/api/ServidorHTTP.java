@@ -33,6 +33,14 @@ import es.uclm.esi.iso2.B101.servidor.seguridad.AutenticadorSesion;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAutorizacionPermisos;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionRoles;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionPacientes;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAgendasDiarias;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioHorarios;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioPoliticasCitacion;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioIntegraciones;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioProtocolos;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioTiposPrueba;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionCitas;
 
 /**
  * Servidor HTTP de la aplicacion de radiodiagnostico.
@@ -238,6 +246,14 @@ public class ServidorHTTP {
                 server, gestion, asignacion, autorizador, servicioAuditoria);
     }
 
+    public void registrarGestionCitas(
+            ServicioGestionCitas servicio,
+            AutorizadorGestionCitas autorizador,
+            ServicioAuditoria servicioAuditoria) {
+        GestionCitasHttpHandler.registrarEn(
+                server, servicio, autorizador, servicioAuditoria);
+    }
+
     public void registrarGestionRoles(
             ServicioGestionRoles servicio,
             AutenticadorSesion autenticadorSesion,
@@ -249,6 +265,58 @@ public class ServidorHTTP {
                 autenticadorSesion,
                 autorizacionPermisos,
                 servicioAuditoria);
+    }
+
+    public void registrarGestionPacientes(
+            ServicioGestionPacientes servicio,
+            AutenticadorSesion autenticadorSesion,
+            ServicioAuditoria servicioAuditoria) {
+        PacientesHttpHandler.registrarEn(
+                server, servicio, autenticadorSesion, servicioAuditoria);
+    }
+
+    public void registrarHorarios(
+            ServicioHorarios servicio,
+            AutorizadorHorarios autorizador,
+            ServicioAuditoria servicioAuditoria) {
+        HorariosHttpHandler.registrarEn(
+                server, servicio, autorizador, servicioAuditoria);
+    }
+
+    public void registrarTiposPrueba(
+            ServicioTiposPrueba servicio,
+            AutorizadorTiposPrueba autorizador,
+            ServicioAuditoria servicioAuditoria) {
+        TiposPruebaHttpHandler.registrarEn(server, servicio, autorizador, servicioAuditoria);
+    }
+
+    public void registrarAgendasDiarias(
+            ServicioAgendasDiarias servicio,
+            AutorizadorAgendasDiarias autorizador,
+            ServicioAuditoria servicioAuditoria) {
+        AgendasDiariasHttpHandler.registrarEn(server, servicio, autorizador, servicioAuditoria);
+    }
+
+    public void registrarPoliticasCitacion(
+            ServicioPoliticasCitacion servicio,
+            AutorizadorPoliticasCitacion autorizador,
+            ServicioAuditoria servicioAuditoria) {
+        PoliticasCitacionHttpHandler.registrarEn(
+                server, servicio, autorizador, servicioAuditoria);
+    }
+
+    public void registrarProtocolos(
+            ServicioProtocolos servicio,
+            AutorizadorProtocolos autorizador,
+            ServicioAuditoria servicioAuditoria) {
+        ProtocolosHttpHandler.registrarEn(server, servicio, autorizador, servicioAuditoria);
+    }
+
+    public void registrarIntegraciones(
+            ServicioIntegraciones servicio,
+            AutorizadorIntegraciones autorizador,
+            ServicioAuditoria servicioAuditoria) {
+        IntegracionesHttpHandler.registrarEn(server, servicio, autorizador, servicioAuditoria);
     }
 
     private void registrarRutas() {
@@ -358,10 +426,11 @@ public class ServidorHTTP {
 
     private void responderCuerpoAutenticacionDemasiadoGrande(
             HttpExchange exchange) throws IOException {
-        enviarError(
-                exchange, 413, "CUERPO_DEMASIADO_GRANDE",
-                "El cuerpo de autenticación supera el tamaño máximo permitido.");
-        exchange.close();
+        try (exchange) {
+            enviarError(
+                    exchange, 413, "CUERPO_DEMASIADO_GRANDE",
+                    "El cuerpo de autenticación supera el tamaño máximo permitido.");
+        }
     }
 
     private void manejarValidarSesion(HttpExchange exchange)
