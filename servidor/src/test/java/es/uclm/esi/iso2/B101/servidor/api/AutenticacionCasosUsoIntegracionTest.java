@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import es.uclm.esi.iso2.B101.servidor.dominio.Cita;
+import es.uclm.esi.iso2.B101.servidor.dominio.EstadoCita;
 import es.uclm.esi.iso2.B101.servidor.dominio.Rol;
 import es.uclm.esi.iso2.B101.servidor.dominio.Sesion;
 import es.uclm.esi.iso2.B101.servidor.integracion.ProveedorSSOSimulado;
@@ -49,6 +50,9 @@ class AutenticacionCasosUsoIntegracionTest {
 
     private final HttpClient clienteHttp = HttpClient.newHttpClient();
     private RepositorioSesionesMemoria repositorioSesiones;
+    private RepositorioCitasMemoria repositorioCitas;
+    private RepositorioSolicitudesCitaMemoria repositorioSolicitudes;
+    private ServicioAuditoria servicioAuditoria;
     private ServidorHTTP servidor;
     private String baseUrl;
 
@@ -61,10 +65,13 @@ class AutenticacionCasosUsoIntegracionTest {
                 "USR-005", "paciente2", "Paciente dos", "paciente123", Rol.PACIENTE, true, gestorContrasenas);
         repositorioUsuarios.registrarUsuario(
                 "USR-006", "medico2", "Médico dos", "medico123", Rol.MEDICO, true, gestorContrasenas);
+        repositorioUsuarios.registrarUsuario(
+                "USR-007", "paciente-sin-vinculo", "Paciente sin vínculo",
+                "paciente123", Rol.PACIENTE, true, gestorContrasenas);
         repositorioSesiones = new RepositorioSesionesMemoria();
         RepositorioAuditoriaAccesoMemoria repositorioAuditoria =
                 new RepositorioAuditoriaAccesoMemoria();
-        ServicioAuditoria servicioAuditoria = new ServicioAuditoria(repositorioAuditoria);
+        servicioAuditoria = new ServicioAuditoria(repositorioAuditoria);
         ServicioAutenticacion servicioAutenticacion = new ServicioAutenticacion(
                 repositorioUsuarios,
                 repositorioSesiones,
@@ -82,11 +89,12 @@ class AutenticacionCasosUsoIntegracionTest {
                 repositorioUsuarios,
                 RepositorioRolesMemoria.conRolesPorDefecto());
 
-        RepositorioCitasMemoria repositorioCitas = new RepositorioCitasMemoria();
+        repositorioCitas = new RepositorioCitasMemoria();
         repositorioCitas.guardar(new Cita("cita-1", "paciente-1", "Radiografía", FECHA_CITA));
         repositorioCitas.guardar(new Cita("cita-2", "paciente-2", "Ecografía", FECHA_CITA));
+        repositorioSolicitudes = new RepositorioSolicitudesCitaMemoria();
         ServicioCitas servicioCitas =
-                new ServicioCitas(repositorioCitas, new RepositorioSolicitudesCitaMemoria());
+                new ServicioCitas(repositorioCitas, repositorioSolicitudes);
 
         ServicioPrescripcionesDiagnosticas servicioPrescripciones = new ServicioPrescripcionesDiagnosticas(
                 new RepositorioPrescripcionesDiagnosticasMemoria(),
@@ -167,6 +175,26 @@ class AutenticacionCasosUsoIntegracionTest {
 
         assertEquals(403, enviar("GET", RUTA_PRESCRIPCIONES, paciente, null).statusCode());
         assertEquals(403, enviar("GET", RUTA_CITAS, medico, null).statusCode());
+    }
+
+    @Test
+    void pacienteSinIdentidadClinicaNoPuedeModificarCitasYSeAuditaElRechazo()
+            throws Exception {
+        String token = iniciarSesion("paciente-sin-vinculo", "paciente123");
+
+        HttpResponse<String> respuesta = enviar(
+                "POST", RUTA_CITAS + "/cita-1/confirmacion", token, null);
+
+        assertEquals(403, respuesta.statusCode());
+        assertEquals(
+                EstadoCita.PROGRAMADA,
+                repositorioCitas.buscarPorId("cita-1").orElseThrow().getEstado());
+        assertTrue(repositorioSolicitudes.buscarPorCitaId("cita-1").isEmpty());
+        assertTrue(servicioAuditoria.consultarTodos().stream().anyMatch(registro ->
+                !registro.exito()
+                        && "ACCESO_NO_AUTORIZADO".equals(registro.motivo())
+                        && "CONFIRMAR_CITA".equals(registro.operacion())
+                        && "cita-1".equals(registro.recursoId())));
     }
 
     @Test
