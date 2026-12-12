@@ -505,7 +505,7 @@ Se utilizó Claude para analizar RF26, RT05 y RT06, proponer el alcance y las re
 
 ## D-039 · Consulta de estadísticas de solicitudes (CU14)
 
-- **Fecha:** 12/12/2026 · **Iteración:** IT6.
+- **Fecha:** 12/12/2026 · **Iteración:** IT9.
 - **Contexto:** RF14 requiere que un médico consulte estadísticas de sus solicitudes, con acceso limitado a su identidad clínica y sin filtro de fechas.
 - **Decisión 1 · Ruta y autorización.** Se expone `GET /api/estadisticas-solicitudes`. Se reutilizan `AutorizadorPrescripcionesPorSesion` y la asociación clínica para derivar `medicoId` de la sesión. La operación es de solo lectura y se audita con CU25.
 - **Decisión 2 · Esperas.** Para solicitudes propias `REALIZADA`, el servicio consulta el historial del paciente y filtra realizaciones por `solicitudId`. Usa la realización enlazada más temprana, descarta duraciones negativas y devuelve `numeroEsperas`, mínimo y máximo enteros en minutos y media con dos decimales. Sin observaciones, las tres métricas de duración son `null`.
