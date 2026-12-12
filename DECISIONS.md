@@ -502,3 +502,17 @@ Se ha utilizado un agente de IA siguiendo la plantilla `agente.md` para implemen
 
 ### Uso de IA
 Se utilizó Claude para analizar RF26, RT05 y RT06, proponer el alcance y las reglas, implementar el caso de uso y diseñar las pruebas. El responsable revisó que las reglas se correspondan con los requisitos y ejecutó la construcción completa en local.
+
+## D-039 · Consulta de estadísticas de solicitudes (CU14)
+
+- **Fecha:** 12/12/2026 · **Iteración:** IT6.
+- **Contexto:** RF14 requiere que un médico consulte estadísticas de sus solicitudes, con acceso limitado a su identidad clínica y sin filtro de fechas.
+- **Decisión 1 · Ruta y autorización.** Se expone `GET /api/estadisticas-solicitudes`. Se reutilizan `AutorizadorPrescripcionesPorSesion` y la asociación clínica para derivar `medicoId` de la sesión. La operación es de solo lectura y se audita con CU25.
+- **Decisión 2 · Esperas.** Para solicitudes propias `REALIZADA`, el servicio consulta el historial del paciente y filtra realizaciones por `solicitudId`. Usa la realización enlazada más temprana, descarta duraciones negativas y devuelve `numeroEsperas`, mínimo y máximo enteros en minutos y media con dos decimales. Sin observaciones, las tres métricas de duración son `null`.
+- **Decisión 3 · Recursos.** Se cuentan todas las solicitudes propias de todos los estados, agrupadas por el texto exacto de `tipoPrueba`. El tipo se busca primero por nombre exacto y luego por id. Si no existe, el recuento se conserva y los valores de sala, equipo y minutos estimados son `null`.
+- **Decisión 4 · Seguimiento.** La adherencia es el porcentaje de necesidades `PROGRAMADA` sobre el total de necesidades de las prescripciones propias, con dos decimales entre 0 y 100. Si el denominador es cero, el porcentaje es `null`. CU14 solo consulta CU09; no genera necesidades.
+- **Alternativas descartadas:** modificar `RepositorioHistorialPruebas`, CU13 o CU09 para generar enlaces/estados, añadir datos demo CU14 o introducir un tipo de prueba de demostración. Esos cambios se excluyen del alcance aprobado.
+- **Consecuencias y limitaciones:** CU13 deja `solicitudId` nulo en su flujo actual, por lo que esas realizaciones no producen esperas. CU09 no genera `PROGRAMADA`, por lo que la adherencia solo puede resultar 0 % o `null`; el caso positivo queda sin cubrir. Incluir solicitudes canceladas puede sobreestimar el uso de recursos. En modo demo, sin datos CU14, las estadísticas salen vacías.
+- **Redondeo:** se usa `HALF_UP` para los dos decimales; el requisito no especifica modo de redondeo.
+- **Pruebas:** servicio, handler (401/403/200), cliente e integración cliente-servidor con sesión médica real.
+- **Documentación:** `docs/CU14-estadisticas-solicitudes.md`. Los diagramas se añadirán posteriormente en una rama de documentación.
