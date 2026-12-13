@@ -66,7 +66,7 @@ Los casos CP-CU14-01 a CP-CU14-03 corresponden a escenarios ya presentes en `Ser
 | CP-CU14-01 | Consultar como `medico-1`. Fixture completo: `s-1` (`medico-1`, `TAC`, `REALIZADA`, 09:00); `s-2` (`medico-1`, `TAC`, `REALIZADA`, 09:00); `s-cancelada` (`medico-1`, `TAC`, `CANCELADA`, 09:00); `s-3` (`medico-1`, `TP-1`, `PENDIENTE`, 09:00); `s-4` (`medico-1`, `SIN-CATALOGO`, `CANCELADA`, 09:00); `s-negativa` (`medico-1`, `TAC`, `REALIZADA`, 10:00); `s-sin-realizacion` (`medico-1`, `TAC`, `REALIZADA`, 08:00); `s-ajena` (`medico-2`, `TAC`, `REALIZADA`, 09:00). Historial: `s-1` tiene realizaciones a las 10:00 (`r-1-tardia`) y 09:31:30 (`r-1-primera`); `s-2`, a las 09:32; `s-negativa`, a las 09:59; `s-ajena`, a las 09:01. Catálogo: `TP-1` con nombre `Otro tipo` y duración 15; `TP-2` con nombre `TAC` y duración 30. | CE | Se incluyen dos esperas, usando la realización enlazada más temprana de `s-1`; se descartan la espera negativa y `s-sin-realizacion`. Solo las solicitudes `REALIZADA` contribuyen a esperas; `s-ajena` queda fuera al consultar `medico-1`. Esperas: mínimo 31 min, media `31.75`, máximo 32 min. Recursos: `TAC` tiene 5 solicitudes, incluidas `s-cancelada`, `s-negativa` y `s-sin-realizacion`, 150 minutos estimados y los recursos de `TP-2` encontrado por nombre exacto; `TP-1` tiene 1 solicitud y 15 minutos, resuelto por id; `SIN-CATALOGO` tiene 1 solicitud y minutos, sala y equipo `null`. Sin necesidades: porcentaje `null`. |
 | CP-CU14-02 | Consultar como `medico-1` con todos los repositorios vacíos. | CE | `numeroEsperas=0`; mínimo, media y máximo `null`; uso de recursos vacío; necesidades totales y programadas 0; porcentaje `null`. |
 | CP-CU14-03 | Registrar para `medico-1` una prescripción de seguimiento con primera revisión `2026-12-10` y periodicidad de 12 meses, sin programar sus necesidades; consultar estadísticas. | CE | Se obtienen 2 necesidades, ambas pendientes; programadas 0 y porcentaje `0.00`. |
-| CP-CU14-04 | Preparar las solicitudes del CP-CU14-01 y consultar como `medico-2`, que solo tiene `s-ajena` en estado `REALIZADA` y su realización a las 09:01. | CE | Solo se incluye la solicitud propia: una espera de 1 minuto; grupo `TAC` con 1 solicitud y 30 minutos estimados. No se incluyen las solicitudes ni las necesidades de `medico-1`; sin necesidades propias, el porcentaje es `null`. |
+| CP-CU14-04 | Preparar las solicitudes del CP-CU14-01 y consultar como `medico-2`, que solo tiene `s-ajena` en estado `REALIZADA` y su realización a las 09:01. | CE | Solo se incluye la solicitud de `medico-2`: una espera de 1 minuto; uso de recursos `TAC` con 1 solicitud y 30 minutos estimados. |
 | CP-CU14-05 | Consultar dos solicitudes propias `REALIZADA`, iniciadas a las 09:00, con realizaciones enlazadas a las 09:31 y 09:31:15. | VL | Una media exacta de 31.125 minutos se redondea a `31.13` con `HALF_UP`; mínimo y máximo son 31 minutos por `Duration.toMinutes()`. |
 | CP-CU14-06 | Consultar con `medicoId=null`. | CE | `IllegalArgumentException`; no se calculan estadísticas. |
 | CP-CU14-07 | Consultar con `medicoId=""`. | VL | `IllegalArgumentException`; no se calculan estadísticas. |
@@ -115,11 +115,41 @@ El caso con adherencia mayor que 0 no se puede construir sin modificar CU09: las
 
 ### Comprobación con mutaciones
 
-Pendiente.
+Se mutó `ServicioEstadisticasSolicitudes` una modificación cada vez. Tras cada mutación se ejecutaron únicamente `ServicioEstadisticasSolicitudesTest` y `CU14EstadisticasSolicitudesParametrizadaTest`; después se restauró el fichero con `git checkout -- servidor/src/main/java/es/uclm/esi/iso2/B101/servidor/servicio/ServicioEstadisticasSolicitudes.java`.
+
+| # | Mutación | CP que la detectan | Resultado |
+| --- | --- | --- | --- |
+| 1 | Quitar el filtro de estado `REALIZADA` en el cálculo de esperas | CP-CU14-12, CP-CU14-13 y CP-CU14-14 | Detectada |
+| 2 | Descartar también las duraciones cero | CP-CU14-10 | Detectada |
+| 3 | Quitar el descarte de duraciones negativas | CP-CU14-01 y CP-CU14-11 | Detectada |
+| 4 | Elegir con `max` en lugar de `min` la realización enlazada | CP-CU14-01 y CP-CU14-18 | Detectada |
+| 5 | Quitar el filtro por `solicitudId` de las realizaciones | CP-CU14-15 y CP-CU14-16 | Detectada |
+| 6 | Quitar la igualdad exacta del nombre del tipo | CP-CU14-23 y CP-CU14-26 | Detectada |
+| 7 | Cambiar `HALF_UP` por `DOWN` en la media | CP-CU14-05 | Detectada |
+| 8 | Sumar cantidad de solicitudes y duración en vez de multiplicarlas | CP-CU14-01, CP-CU14-04, CP-CU14-20, CP-CU14-21 y CP-CU14-24 | Detectada |
+| 9 | Sustituir `TreeMap` por `LinkedHashMap` en la agrupación | CP-CU14-25 | Detectada |
+| 10 | Devolver cero en vez de `null` si no hay necesidades | CP-CU14-01, CP-CU14-02 y CP-CU14-04 | Detectada |
+| 11 | Quitar `thenComparing(PruebaRealizada::getId)` | Ninguno | Sobrevive: CP-CU14-19 usa realizaciones con la misma fecha-hora; cualquiera produce la misma espera y las mismas estadísticas agregadas. |
+| 12 | Contar todas las necesidades sin filtrar por estado | CP-CU14-03 | Detectada |
+
+No se añadieron pruebas para las mutaciones.
 
 ## 6. Trazabilidad JUnit
 
-Pendiente.
+| Caso(s) | Clase de prueba | Método JUnit |
+| --- | --- | --- |
+| CP-CU14-01 | `ServicioEstadisticasSolicitudesTest` | `calculaEsperasUsoYAdherenciaSobreLosDatosPropios` |
+| CP-CU14-02 | `ServicioEstadisticasSolicitudesTest` | `devuelveVaciosCuandoNoHaySolicitudesNiNecesidades` |
+| CP-CU14-03 | `ServicioEstadisticasSolicitudesTest` | `devuelveCeroPorCientoCuandoHayNecesidadesNoProgramadas` |
+| CP-CU14-04 | `CU14EstadisticasSolicitudesParametrizadaTest` | `aislaLasEstadisticasPorMedico` |
+| CP-CU14-05 | `CU14EstadisticasSolicitudesParametrizadaTest` | `redondeaLaMediaDeLasEsperas` |
+| CP-CU14-06 a CP-CU14-08 | `CU14EstadisticasSolicitudesParametrizadaTest` | `rechazaUnMedicoIdInvalido` |
+| CP-CU14-09 a CP-CU14-14 | `CU14EstadisticasSolicitudesParametrizadaTest` | `filtraLasEsperasPorEstadoYDuracion` |
+| CP-CU14-15 a CP-CU14-17 | `CU14EstadisticasSolicitudesParametrizadaTest` | `requiereSolicitudIdYPacienteEnlazados` |
+| CP-CU14-18 y CP-CU14-19 | `CU14EstadisticasSolicitudesParametrizadaTest` | `seleccionaLaRealizacionMasTemprana` |
+| CP-CU14-20 a CP-CU14-23 y CP-CU14-26 | `CU14EstadisticasSolicitudesParametrizadaTest` | `resuelveTipoPorNombreExactoPorIdOSinCatalogo` |
+| CP-CU14-24 | `CU14EstadisticasSolicitudesParametrizadaTest` | `incluyeSolicitudesCanceladasEnUsoDeRecursos` |
+| CP-CU14-25 | `CU14EstadisticasSolicitudesParametrizadaTest` | `ordenaGruposPorTexto` |
 
 ## 7. Dependencias y posibles defectos
 
@@ -147,4 +177,8 @@ Huecos observables en esas pruebas existentes:
 
 ## 9. Ejecución
 
-Pendiente.
+| Fecha | Versión | Comando | Resultado |
+| --- | --- | --- | --- |
+| 13/12/2026 | 1.7.0-SNAPSHOT | `mvn -B -pl servidor -Dtest=ServicioEstadisticasSolicitudesTest,CU14EstadisticasSolicitudesParametrizadaTest test` | 26/26 correctas: 23 parametrizadas y 3 de servicio. |
+| 13/12/2026 | 1.7.0-SNAPSHOT | `mvn -B -pl servidor -Dtest=ServicioEstadisticasSolicitudesTest,CU14EstadisticasSolicitudesParametrizadaTest test` (tras cada una de las 12 mutaciones) | 11 de 12 mutaciones detectadas; la 11 sobrevive por equivalencia en el agregado. El servicio se restauró con `git checkout --` tras cada ejecución. |
+| 13/12/2026 | 1.7.0-SNAPSHOT | `mvn -B clean verify` | `BUILD SUCCESS`: 1334 pruebas correctas (servidor 1171, cliente 163), 0 fallos, 0 errores y 0 omitidas. |
