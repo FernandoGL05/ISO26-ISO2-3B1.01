@@ -102,3 +102,130 @@ Las cuentas locales ficticias son `paciente1`/`paciente123`, `medico1`/`medico12
 - El servidor local no ofrece TLS. No es apto para uso clínico ni producción.
 
 El cliente de consola solo implementa CU01. La demostración no dispone de persistencia duradera, SSO externo ni validación temporal completa de CU12. Véase [README.md](../README.md#limitaciones-actuales) para las limitaciones funcionales de CU09, notificaciones y agendas.
+
+---
+
+## 6. Diagramas de análisis y diseño
+
+### 6.1. Diagrama de actividades (análisis)
+
+```mermaid
+flowchart TD
+    A([Inicio]) --> B{Tipo de operación}
+    B -- Login local --> C{Credenciales informadas?}
+    C -- No --> D[Registrar auditoría CREDENCIALES_VACIAS]
+    C -- Sí --> E{Usuario existe, activo y no bloqueado?}
+    E -- No --> F[Registrar auditoría error y rechazar]
+    E -- Sí --> G{Contraseña válida PBKDF2?}
+    G -- No --> H[Incrementar intentos fallidos / bloquear si >= 5]
+    G -- Sí --> I[Reiniciar intentos, crear Sesion y auditar OK]
+    B -- Login SSO --> J{Token SSO válido en ProveedorSSO?}
+    J -- No --> K[Registrar auditoría SSO_INVALIDO]
+    J -- Sí --> L{Usuario existente y activo?}
+    L -- No --> M[Registrar auditoría y rechazar]
+    L -- Sí --> I
+    B -- Validar sesión --> N{Token vigente y no expirado?}
+    N -- Sí --> O[Devolver Sesion activa]
+    N -- No --> P[Devolver Optional vacío]
+    B -- Logout --> Q[Invalidar token en repositorio y auditar CERRAR_SESION]
+    D --> R([Fin])
+    F --> R
+    H --> R
+    I --> R
+    K --> R
+    M --> R
+    O --> R
+    P --> R
+    Q --> R
+```
+
+### 6.2. Diagrama de clases (análisis y diseño)
+
+```mermaid
+classDiagram
+    class ClienteAutenticacion {
+        +iniciarSesion(username, password)
+        +iniciarSesionSSO(ssoToken)
+        +validarSesion(token)
+        +cerrarSesion(token)
+    }
+    class ServidorHTTP {
+        -manejarLogin(exchange)
+        -manejarLoginSSO(exchange)
+        -manejarValidarSesion(exchange)
+        -manejarLogout(exchange)
+    }
+    class ServicioAutenticacion {
+        +iniciarSesion(username, password) ResultadoAutenticacion
+        +iniciarSesionSSO(ssoToken) ResultadoAutenticacion
+        +validarSesion(token) Optional~Sesion~
+        +cerrarSesion(token) boolean
+    }
+    class RepositorioUsuarios {
+        <<interface>>
+        +buscarPorUsername(username)
+        +guardar(usuario)
+    }
+    class RepositorioSesiones {
+        <<interface>>
+        +guardar(sesion)
+        +buscarPorToken(token)
+        +invalidar(token)
+    }
+    class ProveedorSSO {
+        <<interface>>
+        +validarTokenSSO(token)
+    }
+    class GestorContrasenas {
+        +verificar(contrasena, salt, hash) boolean
+    }
+    class GeneradorTokens {
+        +generarToken() String
+    }
+    class Usuario
+    class Sesion
+    class ResultadoAutenticacion
+
+    ClienteAutenticacion ..> ServidorHTTP : HTTP/JSON
+    ServidorHTTP --> ServicioAutenticacion
+    ServicioAutenticacion --> RepositorioUsuarios
+    ServicioAutenticacion --> RepositorioSesiones
+    ServicioAutenticacion --> ProveedorSSO
+    ServicioAutenticacion --> GestorContrasenas
+    ServicioAutenticacion --> GeneradorTokens
+    ServicioAutenticacion ..> ResultadoAutenticacion : devuelve
+    RepositorioUsuarios --> Usuario
+    RepositorioSesiones --> Sesion
+```
+
+### 6.3. Diagrama de secuencia (flujos principales de CU01)
+
+```mermaid
+sequenceDiagram
+    actor U as Usuario
+    participant C as ClienteAutenticacion
+    participant H as ServidorHTTP
+    participant S as ServicioAutenticacion
+    participant RU as RepositorioUsuarios
+    participant RS as RepositorioSesiones
+    participant AU as RepositorioAuditoriaAcceso
+
+    U->>C: iniciarSesion(username, password)
+    C->>H: POST /api/auth/login {username, password}
+    H->>S: iniciarSesion(username, password)
+    S->>RU: buscarPorUsername(username)
+    RU-->>S: Optional<Usuario>
+    S->>S: verificar PBKDF2 y estado de cuenta/bloqueo
+    S->>RS: guardar(Sesion)
+    S->>AU: registrar(RegistroAuditoriaAcceso)
+    S-->>H: ResultadoAutenticacion(exito=true, token)
+    H-->>C: 200 OK JSON (token, rol, expiraEn)
+
+    U->>C: cerrarSesion(token)
+    C->>H: POST /api/auth/logout + Bearer
+    H->>S: cerrarSesion(token)
+    S->>RS: invalidar(token)
+    S->>AU: registrar(CERRAR_SESION)
+    S-->>H: true
+    H-->>C: 200 OK
+```
