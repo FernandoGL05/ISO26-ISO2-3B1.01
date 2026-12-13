@@ -13,4 +13,14 @@ public interface RepositorioListaEspera {
     List<EntradaListaEspera> buscarPendientes();
 
     List<EntradaListaEspera> buscarPorPacienteId(String pacienteId);
+
+    /**
+     * Devuelve todas las entradas de la lista de espera, en cualquier estado
+     * (CU19: informes operativos). Las implementaciones que no lo admitan lanzan
+     * {@link UnsupportedOperationException}.
+     */
+    default List<EntradaListaEspera> listarTodas() {
+        throw new UnsupportedOperationException(
+                "Este repositorio no permite listar todas las entradas");
+    }
 }

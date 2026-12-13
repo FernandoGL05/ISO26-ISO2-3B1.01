@@ -26,6 +26,7 @@ import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioPrescripcionesDiag
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioPrescripcionesSeguimientoMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioIntegracionesMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioProtocolosMemoria;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioReportesUsoMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioRespuestasEncuestasMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioSeguimientosMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioSesionesMemoria;
@@ -43,6 +44,8 @@ import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAsignacionListaEspera;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAutenticacion;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioCitas;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioEncuestasSatisfaccion;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioEstadisticasGlobales;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioEstadisticasSolicitudes;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioHistorialPruebas;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioIncidencias;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioInformesPrueba;
@@ -61,6 +64,7 @@ import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAgendasDiarias;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioHorarios;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioPoliticasCitacion;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioIntegraciones;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioInformesOperativos;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioProtocolos;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioTiposPrueba;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionCitas;
@@ -182,9 +186,11 @@ public class AplicacionServidor {
         ServicioCitas servicioCitas = new ServicioCitas(
                 repositorioCitas, new RepositorioSolicitudesCitaMemoria());
 
+        RepositorioPrescripcionesDiagnosticasMemoria repositorioPrescripciones =
+                new RepositorioPrescripcionesDiagnosticasMemoria();
         ServicioPrescripcionesDiagnosticas servicioPrescripciones =
                 new ServicioPrescripcionesDiagnosticas(
-                        new RepositorioPrescripcionesDiagnosticasMemoria(),
+                        repositorioPrescripciones,
                         Clock.systemDefaultZone(),
                         new PoliticaPrescripcionDiagnosticaPorVinculo(
                                 Map.of("medico-1", Set.of("paciente-1"))));
@@ -320,9 +326,11 @@ public class AplicacionServidor {
                         servicioAutorizacionPermisos,
                         servicioAuditoria);
 
+                RepositorioPacientesMemoria repositorioPacientes =
+                        new RepositorioPacientesMemoria();
                 ServicioGestionPacientes servicioGestionPacientes =
                         new ServicioGestionPacientes(
-                                new RepositorioPacientesMemoria(),
+                                repositorioPacientes,
                                 relojAutenticacion);
                 servidor.registrarGestionPacientes(
                         servicioGestionPacientes,
@@ -383,6 +391,14 @@ public class AplicacionServidor {
                 servicioAgendasDiarias,
                 AutorizadorAgendasDiarias.porSesion(autenticadorSesion),
                 servicioAuditoria);
+        servidor.registrarInformesOperativos(
+                new ServicioInformesOperativos(
+                        repositorioHorarios,
+                        repositorioCitas,
+                        repositorioListaEspera,
+                        servicioAgendasDiarias),
+                AutorizadorInformesOperativos.porSesion(autenticadorSesion),
+                servicioAuditoria);
 
         RepositorioTiposPruebaMemoria repositorioTiposPrueba =
                 new RepositorioTiposPruebaMemoria();
@@ -391,6 +407,14 @@ public class AplicacionServidor {
         servidor.registrarTiposPrueba(
                 servicioTiposPrueba,
                 AutorizadorTiposPrueba.porSesion(autenticadorSesion),
+                servicioAuditoria);
+        servidor.registrarEstadisticasSolicitudes(
+                new ServicioEstadisticasSolicitudes(
+                        servicioPrescripciones,
+                        repositorioHistorialPruebas,
+                        servicioPrescripcionesSeguimiento,
+                        repositorioTiposPrueba),
+                autorizadorPrescripciones,
                 servicioAuditoria);
 
         RepositorioProtocolosMemoria repositorioProtocolos =
@@ -404,11 +428,31 @@ public class AplicacionServidor {
                 AutorizadorProtocolos.porSesion(autenticadorSesion),
                 servicioAuditoria);
 
+        RepositorioIntegracionesMemoria repositorioIntegraciones =
+                new RepositorioIntegracionesMemoria();
         servidor.registrarIntegraciones(
                 new ServicioIntegraciones(
-                        new RepositorioIntegracionesMemoria(),
+                        repositorioIntegraciones,
                         Clock.systemDefaultZone()),
                 AutorizadorIntegraciones.porSesion(autenticadorSesion),
+                servicioAuditoria);
+
+        ServicioEstadisticasGlobales servicioEstadisticasGlobales =
+                new ServicioEstadisticasGlobales(
+                        repositorioUsuarios,
+                        repositorioPacientes,
+                        repositorioCitas,
+                        repositorioTiposPrueba,
+                        repositorioProtocolos,
+                        repositorioHorarios,
+                        repositorioListaEspera,
+                        repositorioIntegraciones,
+                        repositorioAuditoria,
+                        new RepositorioReportesUsoMemoria(),
+                        relojAutenticacion.withZone(ZoneId.systemDefault()));
+        servidor.registrarEstadisticasGlobales(
+                servicioEstadisticasGlobales,
+                AutorizadorEstadisticasGlobales.porSesion(autenticadorSesion),
                 servicioAuditoria);
 
         return servidor;

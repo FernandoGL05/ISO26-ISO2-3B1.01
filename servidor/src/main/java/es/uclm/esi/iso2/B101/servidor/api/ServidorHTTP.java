@@ -20,6 +20,7 @@ import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAsignacionListaEspera;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAutenticacion;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioCitas;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioEncuestasSatisfaccion;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioEstadisticasGlobales;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioHistorialPruebas;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioIncidencias;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioInformesPrueba;
@@ -33,11 +34,13 @@ import es.uclm.esi.iso2.B101.servidor.seguridad.AutenticadorSesion;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAutorizacionPermisos;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionRoles;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioEstadisticasSolicitudes;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionPacientes;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAgendasDiarias;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioHorarios;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioPoliticasCitacion;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioIntegraciones;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioInformesOperativos;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioProtocolos;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioTiposPrueba;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionCitas;
@@ -290,6 +293,14 @@ public class ServidorHTTP {
         TiposPruebaHttpHandler.registrarEn(server, servicio, autorizador, servicioAuditoria);
     }
 
+    public void registrarEstadisticasSolicitudes(
+            ServicioEstadisticasSolicitudes servicio,
+            AutorizadorPrescripcionesDiagnosticas autorizador,
+            ServicioAuditoria servicioAuditoria) {
+        EstadisticasSolicitudesHttpHandler.registrarEn(
+                server, servicio, autorizador, servicioAuditoria);
+    }
+
     public void registrarAgendasDiarias(
             ServicioAgendasDiarias servicio,
             AutorizadorAgendasDiarias autorizador,
@@ -312,11 +323,26 @@ public class ServidorHTTP {
         ProtocolosHttpHandler.registrarEn(server, servicio, autorizador, servicioAuditoria);
     }
 
+    public void registrarInformesOperativos(
+            ServicioInformesOperativos servicio,
+            AutorizadorInformesOperativos autorizador,
+            ServicioAuditoria servicioAuditoria) {
+        InformesOperativosHttpHandler.registrarEn(server, servicio, autorizador, servicioAuditoria);
+    }
+
     public void registrarIntegraciones(
             ServicioIntegraciones servicio,
             AutorizadorIntegraciones autorizador,
             ServicioAuditoria servicioAuditoria) {
         IntegracionesHttpHandler.registrarEn(server, servicio, autorizador, servicioAuditoria);
+    }
+
+    public void registrarEstadisticasGlobales(
+            ServicioEstadisticasGlobales servicio,
+            AutorizadorEstadisticasGlobales autorizador,
+            ServicioAuditoria servicioAuditoria) {
+        EstadisticasGlobalesHttpHandler.registrarEn(
+                server, servicio, autorizador, servicioAuditoria);
     }
 
     private void registrarRutas() {
