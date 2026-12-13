@@ -533,3 +533,20 @@ Se utilizó Claude para analizar RF26, RT05 y RT06, proponer el alcance y las re
 - **Consecuencias y limitaciones:** las citas sin médico o de médicos sin horario no cuentan en la ocupación, aunque sí en las cancelaciones. Los datos están en memoria. CU19 no cambia las versiones de los módulos: lo hará el PR que cierre la IT9 (D-036).
 - **Pruebas:** `docs/pruebas/CU19-diseno-pruebas.md` (CP-CU19-01 a 65): servicio, API, cliente e integración con el servidor real; 20 de 20 mutaciones detectadas.
 - **Documentación:** `docs/CU19-informes-operativos.md`, con los diagramas de actividades, de clases de análisis, de secuencia y de clases de diseño.
+
+## D-041 · Generación de estadísticas globales y reportes de uso (CU27)
+- **Fecha:** 13/12/2026 · **Responsable:** Javier Herreros Pinilla · **Iteración:** IT9 (último caso de uso de IT9; cierra la iteración en `1.7.0` conforme a `D-036`)
+- **Contexto:** el requisito funcional `RF27` (`CU27`) solicita al administrador generar estadísticas globales y reportes de uso del sistema. Con `CU14` (`D-039`) y `CU19` (`D-040`) ya integrados en `develop` (`1.7.0-SNAPSHOT`), el servidor dispone también de `RepositorioCitas.listarTodas()` y `RepositorioListaEspera.listarTodas()`.
+- **Decisión:**
+  - Implementar `EstadisticasGlobales` (instantánea inmutable calculada en tiempo real sobre los 9 repositorios reales compartidos en `AplicacionServidor`: usuarios, pacientes, citas con desglose por estado, tipos de prueba, protocolos, horarios, lista de espera pendiente, integraciones hospitalarias y auditoría) y `ReporteUso` (entidad inmutable persistida en `RepositorioReportesUsoMemoria` con secuencia `REP-xxxx`).
+  - Unificar el conteo de `usuariosUnicos` en los reportes de uso resolviendo `usuarioId` o buscando por `username` en `RepositorioUsuarios` para evitar duplicar un mismo usuario entre eventos de autenticación y operaciones HTTP.
+  - Restringir los reportes de uso a rangos válidos de fechas (`fechaHasta >= fechaDesde`, máximo `366` días), `titulo` obligatorio de hasta `120` caracteres, filtros opcionales de `tipoRecurso` y `operacion` de hasta `60` caracteres (insensibles a mayúsculas) y `resultadoFiltro` (`TODOS`, `EXITO`, `DENEGADO`).
+  - Exponer `EstadisticasGlobalesHttpHandler` bajo `/api/estadisticas` (`GET /globales`, `POST /reportes`, `GET /reportes`, `GET /reportes/{id}`), protegido con `AutorizadorEstadisticasGlobales.porSesion(AutenticadorSesion)` para `Rol.ADMINISTRADOR`, auditado en `ServicioAuditoria` (`CU25`), junto con el cliente HTTP `ClienteEstadisticasGlobalesHttp` (`AutoCloseable`) en `cliente.cu27`.
+  - Al ser CU27 el último caso de uso de IT9, actualizar `servidor/pom.xml`, `cliente/pom.xml` y `<servidor.version>` del `pom.xml` raíz de `1.7.0-SNAPSHOT` a `1.7.0` (manteniendo `<version>1.0.0-SNAPSHOT</version>` en el raíz y `<parent>`, conforme a `D-036`).
+- **Alternativas:** calcular estadísticas con datos simulados o desacoplados, o excluir el repositorio de citas pese a disponer ya de `RepositorioCitas.listarTodas()` tras `D-040`; descartadas para asegurar integración real completa en IT9.
+- **Consecuencias:** todas las métricas reflejan datos reales en memoria en tiempo de ejecución; la versión de los módulos pasa a `1.7.0` y cierra la IT9 dejando paso a IT10 (pruebas globales, aceptación y release `1.0.0`).
+- **Pruebas:** diseño formal en `docs/pruebas/CU27-diseno-pruebas.md` (`CP-CU27-01` a `CP-CU27-28`), `CU27EstadisticasGlobalesParametrizadaTest`, `EstadisticasGlobalesServicioTest`, `EstadisticasGlobalesHttpHandlerTest`, `ClienteEstadisticasGlobalesHttpTest` y `Cu27EstadisticasGlobalesIntegracionTest`.
+- **Trazabilidad:** RF27, D-025, D-027, D-028, D-030, D-036, D-037, D-038, D-039, D-040.
+
+### Uso de IA
+Se utilizó un agente de IA siguiendo la plantilla `agente.md` para analizar el estado de `develop` (`1.7.0-SNAPSHOT`), integrar `RepositorioCitas` junto al resto de repositorios reales en `CU27`, elaborar la documentación y los diagramas en `docs/CU27-estadisticas-globales.md`, completar el diseño de pruebas `D-028`, cerrar IT9 en `1.7.0` y verificar compilación, tests y cobertura JaCoCo con Maven.

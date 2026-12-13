@@ -20,6 +20,7 @@ import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAsignacionListaEspera;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAutenticacion;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioCitas;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioEncuestasSatisfaccion;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioEstadisticasGlobales;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioHistorialPruebas;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioIncidencias;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioInformesPrueba;
@@ -334,6 +335,14 @@ public class ServidorHTTP {
             AutorizadorIntegraciones autorizador,
             ServicioAuditoria servicioAuditoria) {
         IntegracionesHttpHandler.registrarEn(server, servicio, autorizador, servicioAuditoria);
+    }
+
+    public void registrarEstadisticasGlobales(
+            ServicioEstadisticasGlobales servicio,
+            AutorizadorEstadisticasGlobales autorizador,
+            ServicioAuditoria servicioAuditoria) {
+        EstadisticasGlobalesHttpHandler.registrarEn(
+                server, servicio, autorizador, servicioAuditoria);
     }
 
     private void registrarRutas() {

@@ -55,6 +55,7 @@ Los endpoints protegidos requieren `Authorization: Bearer <token>`. Los endpoint
 | CU15 | Dar de alta, consultar, modificar y dar de baja pacientes. La baja es lógica para conservar el historial. | `GET, POST /api/pacientes`, `GET, PUT, DELETE /api/pacientes/{id}` | Admisión. |
 | CU19 | Generar el informe operativo de un periodo (máximo 92 días): ocupación de agendas, tiempos de espera de la lista de espera y cancelaciones (D-040). | `GET /api/informes-operativos?desde=AAAA-MM-DD&hasta=AAAA-MM-DD` | Admisión. |
 | CU26 | Configurar las integraciones con los sistemas externos (SSO, HCE, gestión de pacientes y RIS/PACS): crear, modificar, activar y desactivar. Solo la configuración, sin intercambio de datos (D-038). | `GET, POST /api/integraciones`, `GET, PUT /api/integraciones/{id}`, `POST /api/integraciones/{id}/activacion`, `POST /api/integraciones/{id}/desactivacion` | Administrador. |
+| CU27 | Generar estadísticas globales en tiempo real sobre todos los módulos del sistema y reportes de uso filtrados sobre auditoría (D-041). | `GET /api/estadisticas/globales`, `POST /api/estadisticas/reportes`, `GET /api/estadisticas/reportes`, `GET /api/estadisticas/reportes/{id}` | Administrador. |
 
 ### Sesiones, identidades clínicas y repositorios compartidos
 
