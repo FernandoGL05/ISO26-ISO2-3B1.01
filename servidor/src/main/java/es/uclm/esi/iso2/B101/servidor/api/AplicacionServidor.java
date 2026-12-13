@@ -62,6 +62,7 @@ import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAgendasDiarias;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioHorarios;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioPoliticasCitacion;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioIntegraciones;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioInformesOperativos;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioProtocolos;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioTiposPrueba;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionCitas;
@@ -385,6 +386,14 @@ public class AplicacionServidor {
         servidor.registrarAgendasDiarias(
                 servicioAgendasDiarias,
                 AutorizadorAgendasDiarias.porSesion(autenticadorSesion),
+                servicioAuditoria);
+        servidor.registrarInformesOperativos(
+                new ServicioInformesOperativos(
+                        repositorioHorarios,
+                        repositorioCitas,
+                        repositorioListaEspera,
+                        servicioAgendasDiarias),
+                AutorizadorInformesOperativos.porSesion(autenticadorSesion),
                 servicioAuditoria);
 
         RepositorioTiposPruebaMemoria repositorioTiposPrueba =
