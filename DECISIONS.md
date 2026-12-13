@@ -517,3 +517,19 @@ Se utilizó Claude para analizar RF26, RT05 y RT06, proponer el alcance y las re
 - **Redondeo:** se usa `HALF_UP` para los dos decimales; el requisito no especifica modo de redondeo.
 - **Pruebas:** servicio, handler (401/403/200), cliente e integración cliente-servidor con sesión médica real.
 - **Documentación:** `docs/CU14-estadisticas-solicitudes.md`. Los diagramas se añadirán posteriormente en una rama de documentación.
+
+## D-040 · Informes operativos de Admisión (CU19)
+
+- **Fecha:** 13/12/2026 · **Responsable:** Ernesto Morales Mora · **Issues:** #140 (servidor) y #141 (cliente)
+- **Iteración:** IT9.
+- **Contexto:** RF19 pide que Admisión genere informes operativos sobre ocupación de agendas, tiempos de espera y cancelaciones. El requisito no fija el periodo, las fórmulas ni el formato.
+- **Decisión 1 · Ruta, rol y periodo.** Se expone `GET /api/informes-operativos?desde=AAAA-MM-DD&hasta=AAAA-MM-DD`, solo para el rol `ADMISION`, de solo lectura y auditado con CU25 (`GENERAR_INFORME_OPERATIVO`, con el periodo como recurso). Las dos fechas son obligatorias, ambas incluidas, con `desde ≤ hasta` y como mucho 92 días (un trimestre), para acotar el coste de recorrer las agendas.
+- **Decisión 2 · Ocupación.** Se reutiliza la agenda diaria de CU17 para cada médico con algún horario `MEDICO` activo de CU22 y cada día del periodo. El porcentaje es `ocupados / (libres + ocupados) · 100`: los huecos bloqueados no se ofrecen a los pacientes y no cuentan como capacidad.
+- **Decisión 3 · Tiempos de espera.** Se miden en días con dos decimales, desde la entrada en la lista de espera (CU18) hasta la fecha y hora de la cita asignada, para las entradas `CITADA` cuya cita existe y cae en el periodo. Si la cita es anterior a la entrada, la espera se descarta y se informa en `descartadas`. También se informa de las entradas `PENDIENTE` que entraron como muy tarde el último día del periodo y del desglose por prioridad.
+- **Decisión 4 · Cancelaciones.** Se cuentan todas las citas cuya fecha cae en el periodo, en cualquier estado, y las canceladas, en total y por tipo de prueba en orden alfabético.
+- **Decisión 5 · Repositorios.** Se añade `listarTodas()` a `RepositorioCitas` y `RepositorioListaEspera` como método por defecto que lanza `UnsupportedOperationException`, con su implementación en memoria. No cambia ningún caso de uso existente.
+- **Redondeo:** `HALF_UP` con dos decimales, como en D-039. Con denominador 0 el valor es `null`.
+- **Alternativas descartadas:** pedir el informe de un solo día (no permite ver tendencias); incluir los bloqueados en el denominador (rebajaría la ocupación por franjas que nadie puede usar); medir las esperas hasta hoy para las pendientes (el informe dejaría de ser reproducible para un periodo cerrado).
+- **Consecuencias y limitaciones:** las citas sin médico o de médicos sin horario no cuentan en la ocupación, aunque sí en las cancelaciones. Los datos están en memoria. CU19 no cambia las versiones de los módulos: lo hará el PR que cierre la IT9 (D-036).
+- **Pruebas:** `docs/pruebas/CU19-diseno-pruebas.md` (CP-CU19-01 a 65): servicio, API, cliente e integración con el servidor real; 20 de 20 mutaciones detectadas.
+- **Documentación:** `docs/CU19-informes-operativos.md`, con los diagramas de actividades, de clases de análisis, de secuencia y de clases de diseño.

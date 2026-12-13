@@ -54,6 +54,11 @@ public class RepositorioCitasMemoria implements RepositorioCitas {
     }
 
     @Override
+    public synchronized List<Cita> listarTodas() {
+        return List.copyOf(citas.values());
+    }
+
+    @Override
     public synchronized void reservar(Cita nueva) {
         validarNuevaReserva(nueva);
 
