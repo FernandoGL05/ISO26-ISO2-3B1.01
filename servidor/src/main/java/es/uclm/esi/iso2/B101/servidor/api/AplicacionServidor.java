@@ -43,6 +43,7 @@ import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAsignacionListaEspera;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAutenticacion;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioCitas;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioEncuestasSatisfaccion;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioEstadisticasSolicitudes;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioHistorialPruebas;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioIncidencias;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioInformesPrueba;
@@ -182,9 +183,11 @@ public class AplicacionServidor {
         ServicioCitas servicioCitas = new ServicioCitas(
                 repositorioCitas, new RepositorioSolicitudesCitaMemoria());
 
+        RepositorioPrescripcionesDiagnosticasMemoria repositorioPrescripciones =
+                new RepositorioPrescripcionesDiagnosticasMemoria();
         ServicioPrescripcionesDiagnosticas servicioPrescripciones =
                 new ServicioPrescripcionesDiagnosticas(
-                        new RepositorioPrescripcionesDiagnosticasMemoria(),
+                        repositorioPrescripciones,
                         Clock.systemDefaultZone(),
                         new PoliticaPrescripcionDiagnosticaPorVinculo(
                                 Map.of("medico-1", Set.of("paciente-1"))));
@@ -391,6 +394,14 @@ public class AplicacionServidor {
         servidor.registrarTiposPrueba(
                 servicioTiposPrueba,
                 AutorizadorTiposPrueba.porSesion(autenticadorSesion),
+                servicioAuditoria);
+        servidor.registrarEstadisticasSolicitudes(
+                new ServicioEstadisticasSolicitudes(
+                        servicioPrescripciones,
+                        repositorioHistorialPruebas,
+                        servicioPrescripcionesSeguimiento,
+                        repositorioTiposPrueba),
+                autorizadorPrescripciones,
                 servicioAuditoria);
 
         RepositorioProtocolosMemoria repositorioProtocolos =
