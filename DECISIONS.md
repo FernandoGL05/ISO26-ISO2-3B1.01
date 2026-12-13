@@ -503,18 +503,50 @@ Se ha utilizado un agente de IA siguiendo la plantilla `agente.md` para implemen
 ### Uso de IA
 Se utilizó Claude para analizar RF26, RT05 y RT06, proponer el alcance y las reglas, implementar el caso de uso y diseñar las pruebas. El responsable revisó que las reglas se correspondan con los requisitos y ejecutó la construcción completa en local.
 
-## D-039 · Generación de estadísticas globales y reportes de uso (CU27)
-- **Fecha:** 11/12/2026 · **Responsable:** Javier Herreros Pinilla · **Iteración:** IT9 (adelanto local previo a apertura de IT9; sin PR ni incremento de versión)
-- **Contexto:** el requisito funcional `RF27` (`CU27`) solicita al administrador generar estadísticas globales y reportes de uso del sistema. La versión actual en `develop` (`1.6.0`) ya integra autenticación (`CU01`), pacientes (`CU15`), lista de espera (`CU18`), tipos de prueba (`CU20`), protocolos (`CU21`), horarios (`CU22`), auditoría (`CU25`) e integraciones hospitalarias (`CU26`).
+## D-039 · Consulta de estadísticas de solicitudes (CU14)
+
+- **Fecha:** 12/12/2026 · **Responsable:** Rubén Humanes de Paz · **Issues:** #133 (servidor) y #134 (cliente)
+- **Iteración:** IT9.
+- **Contexto:** RF14 requiere que un médico consulte estadísticas de sus solicitudes, con acceso limitado a su identidad clínica y sin filtro de fechas.
+- **Decisión 1 · Ruta y autorización.** Se expone `GET /api/estadisticas-solicitudes`. Se reutilizan `AutorizadorPrescripcionesPorSesion` y la asociación clínica para derivar `medicoId` de la sesión. La operación es de solo lectura y se audita con CU25.
+- **Decisión 2 · Esperas.** Para solicitudes propias `REALIZADA`, el servicio consulta el historial del paciente y filtra realizaciones por `solicitudId`. Usa la realización enlazada más temprana, descarta duraciones negativas y devuelve `numeroEsperas`, mínimo y máximo enteros en minutos y media con dos decimales. Sin observaciones, las tres métricas de duración son `null`.
+- **Decisión 3 · Recursos.** Se cuentan todas las solicitudes propias de todos los estados, agrupadas por el texto exacto de `tipoPrueba`. El tipo se busca primero por nombre exacto y luego por id. Si no existe, el recuento se conserva y los valores de sala, equipo y minutos estimados son `null`.
+- **Decisión 4 · Seguimiento.** La adherencia es el porcentaje de necesidades `PROGRAMADA` sobre el total de necesidades de las prescripciones propias, con dos decimales entre 0 y 100. Si el denominador es cero, el porcentaje es `null`. CU14 solo consulta CU09; no genera necesidades.
+- **Alternativas descartadas:** modificar `RepositorioHistorialPruebas`, CU13 o CU09 para generar enlaces/estados, añadir datos demo CU14 o introducir un tipo de prueba de demostración. Esos cambios se excluyen del alcance aprobado.
+- **Consecuencias y limitaciones:** CU13 deja `solicitudId` nulo en su flujo actual, por lo que esas realizaciones no producen esperas. CU09 no genera `PROGRAMADA`, por lo que la adherencia solo puede resultar 0 % o `null`; el caso positivo queda sin cubrir. Incluir solicitudes canceladas puede sobreestimar el uso de recursos. En modo demo, sin datos CU14, las estadísticas salen vacías.
+- **Redondeo:** se usa `HALF_UP` para los dos decimales; el requisito no especifica modo de redondeo.
+- **Pruebas:** servicio, handler (401/403/200), cliente e integración cliente-servidor con sesión médica real.
+- **Documentación:** `docs/CU14-estadisticas-solicitudes.md`. Los diagramas se añadirán posteriormente en una rama de documentación.
+
+## D-040 · Informes operativos de Admisión (CU19)
+
+- **Fecha:** 13/12/2026 · **Responsable:** Ernesto Morales Mora · **Issues:** #140 (servidor) y #141 (cliente)
+- **Iteración:** IT9.
+- **Contexto:** RF19 pide que Admisión genere informes operativos sobre ocupación de agendas, tiempos de espera y cancelaciones. El requisito no fija el periodo, las fórmulas ni el formato.
+- **Decisión 1 · Ruta, rol y periodo.** Se expone `GET /api/informes-operativos?desde=AAAA-MM-DD&hasta=AAAA-MM-DD`, solo para el rol `ADMISION`, de solo lectura y auditado con CU25 (`GENERAR_INFORME_OPERATIVO`, con el periodo como recurso). Las dos fechas son obligatorias, ambas incluidas, con `desde ≤ hasta` y como mucho 92 días (un trimestre), para acotar el coste de recorrer las agendas.
+- **Decisión 2 · Ocupación.** Se reutiliza la agenda diaria de CU17 para cada médico con algún horario `MEDICO` activo de CU22 y cada día del periodo. El porcentaje es `ocupados / (libres + ocupados) · 100`: los huecos bloqueados no se ofrecen a los pacientes y no cuentan como capacidad.
+- **Decisión 3 · Tiempos de espera.** Se miden en días con dos decimales, desde la entrada en la lista de espera (CU18) hasta la fecha y hora de la cita asignada, para las entradas `CITADA` cuya cita existe y cae en el periodo. Si la cita es anterior a la entrada, la espera se descarta y se informa en `descartadas`. También se informa de las entradas `PENDIENTE` que entraron como muy tarde el último día del periodo y del desglose por prioridad.
+- **Decisión 4 · Cancelaciones.** Se cuentan todas las citas cuya fecha cae en el periodo, en cualquier estado, y las canceladas, en total y por tipo de prueba en orden alfabético.
+- **Decisión 5 · Repositorios.** Se añade `listarTodas()` a `RepositorioCitas` y `RepositorioListaEspera` como método por defecto que lanza `UnsupportedOperationException`, con su implementación en memoria. No cambia ningún caso de uso existente.
+- **Redondeo:** `HALF_UP` con dos decimales, como en D-039. Con denominador 0 el valor es `null`.
+- **Alternativas descartadas:** pedir el informe de un solo día (no permite ver tendencias); incluir los bloqueados en el denominador (rebajaría la ocupación por franjas que nadie puede usar); medir las esperas hasta hoy para las pendientes (el informe dejaría de ser reproducible para un periodo cerrado).
+- **Consecuencias y limitaciones:** las citas sin médico o de médicos sin horario no cuentan en la ocupación, aunque sí en las cancelaciones. Los datos están en memoria. CU19 no cambia las versiones de los módulos: lo hará el PR que cierre la IT9 (D-036).
+- **Pruebas:** `docs/pruebas/CU19-diseno-pruebas.md` (CP-CU19-01 a 65): servicio, API, cliente e integración con el servidor real; 20 de 20 mutaciones detectadas.
+- **Documentación:** `docs/CU19-informes-operativos.md`, con los diagramas de actividades, de clases de análisis, de secuencia y de clases de diseño.
+
+## D-041 · Generación de estadísticas globales y reportes de uso (CU27)
+- **Fecha:** 13/12/2026 · **Responsable:** Javier Herreros Pinilla · **Iteración:** IT9 (último caso de uso de IT9; cierra la iteración en `1.7.0` conforme a `D-036`)
+- **Contexto:** el requisito funcional `RF27` (`CU27`) solicita al administrador generar estadísticas globales y reportes de uso del sistema. Con `CU14` (`D-039`) y `CU19` (`D-040`) ya integrados en `develop` (`1.7.0-SNAPSHOT`), el servidor dispone también de `RepositorioCitas.listarTodas()` y `RepositorioListaEspera.listarTodas()`.
 - **Decisión:**
-  - Implementar `EstadisticasGlobales` (instantánea inmutable calculada en tiempo real sobre los 8 repositorios reales compartidos en `AplicacionServidor`) y `ReporteUso` (entidad inmutable persistida en `RepositorioReportesUsoMemoria` con secuencia `REP-xxxx`).
+  - Implementar `EstadisticasGlobales` (instantánea inmutable calculada en tiempo real sobre los 9 repositorios reales compartidos en `AplicacionServidor`: usuarios, pacientes, citas con desglose por estado, tipos de prueba, protocolos, horarios, lista de espera pendiente, integraciones hospitalarias y auditoría) y `ReporteUso` (entidad inmutable persistida en `RepositorioReportesUsoMemoria` con secuencia `REP-xxxx`).
+  - Unificar el conteo de `usuariosUnicos` en los reportes de uso resolviendo `usuarioId` o buscando por `username` en `RepositorioUsuarios` para evitar duplicar un mismo usuario entre eventos de autenticación y operaciones HTTP.
   - Restringir los reportes de uso a rangos válidos de fechas (`fechaHasta >= fechaDesde`, máximo `366` días), `titulo` obligatorio de hasta `120` caracteres, filtros opcionales de `tipoRecurso` y `operacion` de hasta `60` caracteres (insensibles a mayúsculas) y `resultadoFiltro` (`TODOS`, `EXITO`, `DENEGADO`).
   - Exponer `EstadisticasGlobalesHttpHandler` bajo `/api/estadisticas` (`GET /globales`, `POST /reportes`, `GET /reportes`, `GET /reportes/{id}`), protegido con `AutorizadorEstadisticasGlobales.porSesion(AutenticadorSesion)` para `Rol.ADMINISTRADOR`, auditado en `ServicioAuditoria` (`CU25`), junto con el cliente HTTP `ClienteEstadisticasGlobalesHttp` (`AutoCloseable`) en `cliente.cu27`.
-  - Mantener las versiones de `pom.xml`, `servidor/pom.xml` y `cliente/pom.xml` sin cambios (`0.2.0-SNAPSHOT` / `1.6.0`) conforme a `D-036` al tratarse de un desarrollo local previo a IT9.
-- **Alternativas:** calcular estadísticas estáticas con datos simulados o desacoplados, o adelantar la subida de versión a `1.7.0-SNAPSHOT`; ambas descartadas para asegurar integración real y respetar el flujo de cierre de iteraciones (`D-027`, `D-036`).
-- **Consecuencias:** todas las métricas reflejan datos reales en memoria en tiempo de ejecución; cuando se integre IT9 con `CU14` y `CU19`, podrán añadirse métricas adicionales de citas o informes si el equipo lo acuerda sin romper este contrato.
+  - Al ser CU27 el último caso de uso de IT9, actualizar `servidor/pom.xml`, `cliente/pom.xml` y `<servidor.version>` del `pom.xml` raíz de `1.7.0-SNAPSHOT` a `1.7.0` (manteniendo `<version>1.0.0-SNAPSHOT</version>` en el raíz y `<parent>`, conforme a `D-036`).
+- **Alternativas:** calcular estadísticas con datos simulados o desacoplados, o excluir el repositorio de citas pese a disponer ya de `RepositorioCitas.listarTodas()` tras `D-040`; descartadas para asegurar integración real completa en IT9.
+- **Consecuencias:** todas las métricas reflejan datos reales en memoria en tiempo de ejecución; la versión de los módulos pasa a `1.7.0` y cierra la IT9 dejando paso a IT10 (pruebas globales, aceptación y release `1.0.0`).
 - **Pruebas:** diseño formal en `docs/pruebas/CU27-diseno-pruebas.md` (`CP-CU27-01` a `CP-CU27-28`), `CU27EstadisticasGlobalesParametrizadaTest`, `EstadisticasGlobalesServicioTest`, `EstadisticasGlobalesHttpHandlerTest`, `ClienteEstadisticasGlobalesHttpTest` y `Cu27EstadisticasGlobalesIntegracionTest`.
-- **Trazabilidad:** RF27, D-025, D-027, D-028, D-030, D-036, D-037, D-038.
+- **Trazabilidad:** RF27, D-025, D-027, D-028, D-030, D-036, D-037, D-038, D-039, D-040.
 
 ### Uso de IA
-Se utilizó un agente de IA siguiendo la plantilla `agente.md` para analizar el estado actual de `develop` (`1.6.0`), diseñar e implementar CU27 en servidor y cliente sobre los repositorios existentes, elaborar los diagramas de análisis y diseño, diseñar y parametrizar las pruebas según `D-028` y verificar la compilación, pruebas y cobertura con Maven.
+Se utilizó un agente de IA siguiendo la plantilla `agente.md` para analizar el estado de `develop` (`1.7.0-SNAPSHOT`), integrar `RepositorioCitas` junto al resto de repositorios reales en `CU27`, elaborar la documentación y los diagramas en `docs/CU27-estadisticas-globales.md`, completar el diseño de pruebas `D-028`, cerrar IT9 en `1.7.0` y verificar compilación, tests y cobertura JaCoCo con Maven.

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.sun.net.httpserver.HttpServer;
 import es.uclm.esi.iso2.B101.servidor.api.AutorizadorEstadisticasGlobales.Autorizacion;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioAuditoriaAccesoMemoria;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioCitasMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioHorariosMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioIntegracionesMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioListaEsperaMemoria;
@@ -48,6 +49,7 @@ class EstadisticasGlobalesHttpHandlerTest {
         ServicioEstadisticasGlobales servicio = new ServicioEstadisticasGlobales(
                 RepositorioUsuariosMemoria.conUsuariosPorDefecto(new GestorContrasenas()),
                 new RepositorioPacientesMemoria(),
+                new RepositorioCitasMemoria(),
                 new RepositorioTiposPruebaMemoria(),
                 new RepositorioProtocolosMemoria(),
                 new RepositorioHorariosMemoria(),
@@ -92,6 +94,7 @@ class EstadisticasGlobalesHttpHandlerTest {
         HttpResponse<String> stats = enviar("GET", "/api/estadisticas/globales", "Bearer admin", null);
         assertEquals(200, stats.statusCode());
         assertTrue(stats.body().contains("\"totalUsuarios\":4"));
+        assertTrue(stats.body().contains("\"totalCitas\":0"));
 
         String cuerpoValido = "{\"titulo\":\"Uso diciembre\",\"fechaDesde\":\"2026-12-10\","
                 + "\"fechaHasta\":\"2026-12-11\",\"tipoRecursoFiltro\":\"ESTADISTICAS_GLOBALES\","

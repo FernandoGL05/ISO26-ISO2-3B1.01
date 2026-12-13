@@ -7,7 +7,7 @@ CU27 permite al administrador autenticado consultar en tiempo real las estadíst
 - **Actor principal:** Administrador del sistema (`Rol.ADMINISTRADOR`).
 - **Precondición:** sesión válida autenticada mediante `CU01` con rol `ADMINISTRADOR`.
 - **Postcondición de éxito:** se devuelve una instantánea actualizada de `EstadisticasGlobales` o se genera y almacena un `ReporteUso` inmutable con identificador único `REP-xxxx`, registrándose la operación en `ServicioAuditoria` (`CU25`).
-- **Trazabilidad:** `RF27`, iteración `IT9` (trabajo adelantado en local sobre la base `1.6.0` sin abrir todavía IT9 ni crear PR), `D-039`.
+- **Trazabilidad:** `RF27`, iteración `IT9` (último caso de uso de IT9; cierra la iteración en `1.7.0` conforme a `D-036`), `D-041`.
 
 ### Diagrama de actividades (análisis)
 
@@ -19,7 +19,7 @@ flowchart TD
     C -- Sí --> E{Rol ADMINISTRADOR?}
     E -- No --> F[Rechazar acceso: 403 y auditar]
     E -- Sí --> G{Operación}
-    G -- Estadísticas globales --> H[Agregar métricas de usuarios, pacientes, tipos, protocolos, horarios, lista de espera, integraciones y auditoría]
+    G -- Estadísticas globales --> H[Agregar métricas de usuarios, pacientes, citas, tipos, protocolos, horarios, lista de espera, integraciones y auditoría]
     H --> I[Auditar consulta y devolver 200]
     G -- Generar reporte --> J[Introducir título, fechas y filtros]
     J --> K{Parámetros válidos?}
@@ -102,7 +102,7 @@ Errores principales: `400 Bad Request` (JSON inválido, campos obligatorios ause
 
 ## 3. Reglas de negocio
 
-- `EstadisticasGlobales` agrega en tiempo real los repositorios reales de usuarios (`CU01`), pacientes (`CU15`), tipos de prueba (`CU20`), protocolos (`CU21`), horarios (`CU22`), lista de espera (`CU18`), integraciones hospitalarias (`CU26`) y registros de auditoría (`CU25`), distinguiendo totales y elementos activos o pendientes.
+- `EstadisticasGlobales` agrega en tiempo real los repositorios reales de usuarios (`CU01`), pacientes (`CU15`), citas (`CU02`/`CU16`/`CU19` mediante `RepositorioCitas.listarTodas()`), tipos de prueba (`CU20`), protocolos (`CU21`), horarios (`CU22`), lista de espera (`CU18`), integraciones hospitalarias (`CU26`) y registros de auditoría (`CU25`), distinguiendo totales, estados de cita y elementos activos o pendientes.
 - En `ReporteUso`:
   - `titulo` es obligatorio, no en blanco y con máximo `120` caracteres (se recorta con `trim()`).
   - `fechaDesde` y `fechaHasta` son obligatorias (`AAAA-MM-DD`), `fechaHasta >= fechaDesde` y el intervalo máximo es de `366` días.
@@ -129,7 +129,7 @@ sequenceDiagram
     H->>Z: autorizar(cabecera)
     Z-->>H: Autorizacion(permitida=true, USR-004)
     H->>S: generarEstadisticasGlobales()
-    S->>R: consultar usuarios, pacientes, tipos, protocolos, horarios, listaEspera, integraciones y auditoría
+    S->>R: consultar usuarios, pacientes, citas, tipos, protocolos, horarios, listaEspera, integraciones y auditoría
     R-->>S: listas actualizadas
     S-->>H: EstadisticasGlobales
     H->>AU: registrar(CONSULTAR_ESTADISTICAS_GLOBALES)
@@ -204,13 +204,13 @@ classDiagram
 
 - **CU01 (`AutenticadorSesion`):** validación de sesión Bearer y exigencia de `Rol.ADMINISTRADOR`.
 - **CU25 (`ServicioAuditoria` y `RepositorioAuditoriaAcceso`):** fuente de eventos para generar `ReporteUso` y métricas de actividad, además de registrar cada operación o acceso denegado de CU27.
-- **CU15, CU18, CU20, CU21, CU22, CU26 (`AplicacionServidor`):** `ServicioEstadisticasGlobales` recibe las mismas instancias en memoria de `RepositorioUsuariosMemoria`, `RepositorioPacientesMemoria`, `RepositorioTiposPruebaMemoria`, `RepositorioProtocolosMemoria`, `RepositorioHorariosMemoria`, `RepositorioListaEsperaMemoria`, `RepositorioIntegracionesMemoria` y `RepositorioAuditoriaAccesoMemoria`.
-- **Pendiente para IT9:** añadir métricas de solicitudes médicas (`CU10`/`CU14`), citas (`CU02`/`CU16`/`CU19`) e informes de prueba (`CU12`) si en la integración final de IT9 se acuerda ampliar el resumen global con esos repositorios.
+- **CU15, CU16, CU18, CU19, CU20, CU21, CU22, CU26 (`AplicacionServidor`):** `ServicioEstadisticasGlobales` recibe las mismas instancias en memoria de `RepositorioUsuariosMemoria`, `RepositorioPacientesMemoria`, `RepositorioCitasMemoria`, `RepositorioTiposPruebaMemoria`, `RepositorioProtocolosMemoria`, `RepositorioHorariosMemoria`, `RepositorioListaEsperaMemoria`, `RepositorioIntegracionesMemoria` y `RepositorioAuditoriaAccesoMemoria`.
+- **Cierre de IT9:** al integrarse tras `CU14` (`D-039`) y `CU19` (`D-040`), CU27 cierra la iteración IT9 estableciendo las versiones de `servidor` y `cliente` en `1.7.0`.
 
 ## 7. Verificación y trazabilidad
 
-- **Validación completa (`mvn -B clean verify` el `11/12/2026`):** `BUILD SUCCESS`.
-  - `servidor` (`1.6.0`): `Tests run: 1096, Failures: 0, Errors: 0, Skipped: 0` · JaCoCo `All coverage checks have been met.` (`85,74 %` de cobertura de líneas).
-  - `cliente` (`1.6.0`): `Tests run: 163, Failures: 0, Errors: 0, Skipped: 0` · JaCoCo `All coverage checks have been met.` (`81,80 %` de cobertura de líneas).
-- **Decisión asociada:** `D-039` en `DECISIONS.md`.
+- **Validación completa (`mvn -B clean verify` el `13/12/2026`):** `BUILD SUCCESS`.
+  - `servidor` (`1.7.0`): `Tests run: 1304, Failures: 0, Errors: 0, Skipped: 0` · JaCoCo `All coverage checks have been met.` (`86,17 %` de cobertura de líneas).
+  - `cliente` (`1.7.0`): `Tests run: 206, Failures: 0, Errors: 0, Skipped: 0` · JaCoCo `All coverage checks have been met.` (`82,57 %` de cobertura de líneas).
+- **Decisión asociada:** `D-041` en `DECISIONS.md`.
 - **Diseño formal y pruebas parametrizadas:** `docs/pruebas/CU27-diseno-pruebas.md` (`CP-CU27-01` a `CP-CU27-28`) y `CU27EstadisticasGlobalesParametrizadaTest`.

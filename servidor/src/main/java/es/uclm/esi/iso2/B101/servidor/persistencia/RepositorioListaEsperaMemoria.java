@@ -101,6 +101,13 @@ public final class RepositorioListaEsperaMemoria
                 .toList();
     }
 
+    @Override
+    public synchronized List<EntradaListaEspera> listarTodas() {
+        return entradas.values().stream()
+                .sorted(Comparator.comparing(EntradaListaEspera::getId))
+                .toList();
+    }
+
     private Comparator<EntradaListaEspera> comparadorPrioridades() {
         List<PrioridadPrueba> orden =
                 repositorioPoliticas.consultarOrden();

@@ -8,6 +8,7 @@ import es.uclm.esi.iso2.B101.servidor.dominio.RegistroAuditoriaAcceso;
 import es.uclm.esi.iso2.B101.servidor.dominio.ReporteUso;
 import es.uclm.esi.iso2.B101.servidor.dominio.TipoResultadoFiltro;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioAuditoriaAccesoMemoria;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioCitasMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioHorariosMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioIntegracionesMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioListaEsperaMemoria;
@@ -54,6 +55,7 @@ class CU27EstadisticasGlobalesParametrizadaTest {
         servicio = new ServicioEstadisticasGlobales(
                 new RepositorioUsuariosMemoria(),
                 new RepositorioPacientesMemoria(),
+                new RepositorioCitasMemoria(),
                 new RepositorioTiposPruebaMemoria(),
                 new RepositorioProtocolosMemoria(),
                 new RepositorioHorariosMemoria(),

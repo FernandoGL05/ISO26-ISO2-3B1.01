@@ -1,5 +1,6 @@
 package es.uclm.esi.iso2.B101.servidor.servicio;
 
+import es.uclm.esi.iso2.B101.servidor.dominio.Cita;
 import es.uclm.esi.iso2.B101.servidor.dominio.EstadisticasGlobales;
 import es.uclm.esi.iso2.B101.servidor.dominio.HorarioOperativo;
 import es.uclm.esi.iso2.B101.servidor.dominio.IntegracionHospitalaria;
@@ -11,6 +12,7 @@ import es.uclm.esi.iso2.B101.servidor.dominio.TipoPrueba;
 import es.uclm.esi.iso2.B101.servidor.dominio.TipoResultadoFiltro;
 import es.uclm.esi.iso2.B101.servidor.dominio.Usuario;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioAuditoriaAcceso;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioCitas;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioHorarios;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioIntegraciones;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioListaEspera;
@@ -37,6 +39,7 @@ public final class ServicioEstadisticasGlobales {
 
     private final RepositorioUsuarios repositorioUsuarios;
     private final RepositorioPacientes repositorioPacientes;
+    private final RepositorioCitas repositorioCitas;
     private final RepositorioTiposPrueba repositorioTiposPrueba;
     private final RepositorioProtocolos repositorioProtocolos;
     private final RepositorioHorarios repositorioHorarios;
@@ -49,6 +52,7 @@ public final class ServicioEstadisticasGlobales {
     public ServicioEstadisticasGlobales(
             RepositorioUsuarios repositorioUsuarios,
             RepositorioPacientes repositorioPacientes,
+            RepositorioCitas repositorioCitas,
             RepositorioTiposPrueba repositorioTiposPrueba,
             RepositorioProtocolos repositorioProtocolos,
             RepositorioHorarios repositorioHorarios,
@@ -61,6 +65,8 @@ public final class ServicioEstadisticasGlobales {
                 repositorioUsuarios, "repositorioUsuarios no puede ser nulo");
         this.repositorioPacientes = Objects.requireNonNull(
                 repositorioPacientes, "repositorioPacientes no puede ser nulo");
+        this.repositorioCitas = Objects.requireNonNull(
+                repositorioCitas, "repositorioCitas no puede ser nulo");
         this.repositorioTiposPrueba = Objects.requireNonNull(
                 repositorioTiposPrueba, "repositorioTiposPrueba no puede ser nulo");
         this.repositorioProtocolos = Objects.requireNonNull(
@@ -95,6 +101,12 @@ public final class ServicioEstadisticasGlobales {
         List<Paciente> pacientes = repositorioPacientes.listar();
         int pacientesActivos = (int) pacientes.stream().filter(Paciente::activo).count();
 
+        List<Cita> citas = repositorioCitas.listarTodas();
+        Map<String, Integer> citasPorEstado = new TreeMap<>();
+        for (Cita cita : citas) {
+            citasPorEstado.merge(cita.getEstado().name(), 1, Integer::sum);
+        }
+
         List<TipoPrueba> tiposPrueba = repositorioTiposPrueba.listarTodos();
         int tiposPruebaActivos = (int) tiposPrueba.stream().filter(TipoPrueba::isActivo).count();
 
@@ -118,6 +130,8 @@ public final class ServicioEstadisticasGlobales {
                 usuariosPorRol,
                 pacientes.size(),
                 pacientesActivos,
+                citas.size(),
+                citasPorEstado,
                 tiposPrueba.size(),
                 tiposPruebaActivos,
                 protocolos.size(),

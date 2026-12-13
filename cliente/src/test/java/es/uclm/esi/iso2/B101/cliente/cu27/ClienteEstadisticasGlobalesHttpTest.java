@@ -33,7 +33,9 @@ class ClienteEstadisticasGlobalesHttpTest {
             ultimoAuth.set(exchange.getRequestHeaders().getFirst("Authorization"));
             String json = "{\"generadoEn\":\"2026-12-11T10:00:00Z\",\"totalUsuarios\":4,"
                     + "\"usuariosActivos\":4,\"usuariosPorRol\":{\"ADMINISTRADOR\":1,\"MEDICO\":1},"
-                    + "\"totalPacientes\":2,\"pacientesActivos\":1,\"totalTiposPrueba\":3,"
+                    + "\"totalPacientes\":2,\"pacientesActivos\":1,"
+                    + "\"totalCitas\":3,\"citasPorEstado\":{\"PROGRAMADA\":2,\"CANCELADA\":1},"
+                    + "\"totalTiposPrueba\":3,"
                     + "\"tiposPruebaActivos\":2,\"totalProtocolos\":1,\"protocolosActivos\":1,"
                     + "\"totalHorarios\":5,\"horariosActivos\":4,\"entradasListaEsperaPendientes\":2,"
                     + "\"totalIntegraciones\":1,\"integracionesActivas\":1,"
@@ -77,6 +79,8 @@ class ClienteEstadisticasGlobalesHttpTest {
             EstadisticasGlobalesCliente stats = cliente.obtenerEstadisticasGlobales("tok-1");
             assertEquals("Bearer tok-1", ultimoAuth.get());
             assertEquals(4, stats.totalUsuarios());
+            assertEquals(3, stats.totalCitas());
+            assertEquals(2, stats.citasPorEstado().get("PROGRAMADA"));
             assertEquals(2, stats.entradasListaEsperaPendientes());
             assertEquals(1, stats.usuariosPorRol().get("ADMINISTRADOR"));
 

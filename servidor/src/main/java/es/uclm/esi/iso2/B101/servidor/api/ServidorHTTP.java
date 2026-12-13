@@ -34,11 +34,13 @@ import es.uclm.esi.iso2.B101.servidor.seguridad.AutenticadorSesion;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAutorizacionPermisos;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionRoles;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAuditoria;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioEstadisticasSolicitudes;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionPacientes;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioAgendasDiarias;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioHorarios;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioPoliticasCitacion;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioIntegraciones;
+import es.uclm.esi.iso2.B101.servidor.servicio.ServicioInformesOperativos;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioProtocolos;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioTiposPrueba;
 import es.uclm.esi.iso2.B101.servidor.servicio.ServicioGestionCitas;
@@ -291,6 +293,14 @@ public class ServidorHTTP {
         TiposPruebaHttpHandler.registrarEn(server, servicio, autorizador, servicioAuditoria);
     }
 
+    public void registrarEstadisticasSolicitudes(
+            ServicioEstadisticasSolicitudes servicio,
+            AutorizadorPrescripcionesDiagnosticas autorizador,
+            ServicioAuditoria servicioAuditoria) {
+        EstadisticasSolicitudesHttpHandler.registrarEn(
+                server, servicio, autorizador, servicioAuditoria);
+    }
+
     public void registrarAgendasDiarias(
             ServicioAgendasDiarias servicio,
             AutorizadorAgendasDiarias autorizador,
@@ -311,6 +321,13 @@ public class ServidorHTTP {
             AutorizadorProtocolos autorizador,
             ServicioAuditoria servicioAuditoria) {
         ProtocolosHttpHandler.registrarEn(server, servicio, autorizador, servicioAuditoria);
+    }
+
+    public void registrarInformesOperativos(
+            ServicioInformesOperativos servicio,
+            AutorizadorInformesOperativos autorizador,
+            ServicioAuditoria servicioAuditoria) {
+        InformesOperativosHttpHandler.registrarEn(server, servicio, autorizador, servicioAuditoria);
     }
 
     public void registrarIntegraciones(

@@ -15,6 +15,8 @@ public record EstadisticasGlobalesCliente(
         Map<String, Integer> usuariosPorRol,
         int totalPacientes,
         int pacientesActivos,
+        int totalCitas,
+        Map<String, Integer> citasPorEstado,
         int totalTiposPrueba,
         int tiposPruebaActivos,
         int totalProtocolos,
@@ -34,6 +36,8 @@ public record EstadisticasGlobalesCliente(
         Objects.requireNonNull(generadoEn, "generadoEn no puede ser nulo");
         usuariosPorRol = Collections.unmodifiableMap(new LinkedHashMap<>(
                 Objects.requireNonNull(usuariosPorRol, "usuariosPorRol no puede ser nulo")));
+        citasPorEstado = Collections.unmodifiableMap(new LinkedHashMap<>(
+                Objects.requireNonNull(citasPorEstado, "citasPorEstado no puede ser nulo")));
         eventosPorOperacion = Collections.unmodifiableMap(new LinkedHashMap<>(
                 Objects.requireNonNull(eventosPorOperacion, "eventosPorOperacion no puede ser nulo")));
         eventosPorTipoRecurso = Collections.unmodifiableMap(new LinkedHashMap<>(

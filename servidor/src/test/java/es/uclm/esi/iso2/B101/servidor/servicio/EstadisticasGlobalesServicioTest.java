@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import es.uclm.esi.iso2.B101.servidor.dominio.Cita;
 import es.uclm.esi.iso2.B101.servidor.dominio.EntradaListaEspera;
 import es.uclm.esi.iso2.B101.servidor.dominio.EstadisticasGlobales;
 import es.uclm.esi.iso2.B101.servidor.dominio.HorarioOperativo;
@@ -21,6 +22,7 @@ import es.uclm.esi.iso2.B101.servidor.dominio.TipoPrueba;
 import es.uclm.esi.iso2.B101.servidor.dominio.TipoRecursoHorario;
 import es.uclm.esi.iso2.B101.servidor.dominio.TipoResultadoFiltro;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioAuditoriaAccesoMemoria;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioCitasMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioHorariosMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioIntegracionesMemoria;
 import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioListaEsperaMemoria;
@@ -56,6 +58,7 @@ class EstadisticasGlobalesServicioTest {
 
     private RepositorioUsuariosMemoria repoUsuarios;
     private RepositorioPacientesMemoria repoPacientes;
+    private RepositorioCitasMemoria repoCitas;
     private RepositorioTiposPruebaMemoria repoTiposPrueba;
     private RepositorioProtocolosMemoria repoProtocolos;
     private RepositorioHorariosMemoria repoHorarios;
@@ -70,6 +73,7 @@ class EstadisticasGlobalesServicioTest {
         GestorContrasenas gestor = new GestorContrasenas();
         repoUsuarios = RepositorioUsuariosMemoria.conUsuariosPorDefecto(gestor);
         repoPacientes = new RepositorioPacientesMemoria();
+        repoCitas = new RepositorioCitasMemoria();
         repoTiposPrueba = new RepositorioTiposPruebaMemoria();
         repoProtocolos = new RepositorioProtocolosMemoria();
         repoHorarios = new RepositorioHorariosMemoria();
@@ -81,6 +85,7 @@ class EstadisticasGlobalesServicioTest {
         servicio = new ServicioEstadisticasGlobales(
                 repoUsuarios,
                 repoPacientes,
+                repoCitas,
                 repoTiposPrueba,
                 repoProtocolos,
                 repoHorarios,
@@ -100,6 +105,11 @@ class EstadisticasGlobalesServicioTest {
                 LocalDate.of(1990, 1, 1), "600000001", "ana@sescam.es", "C/ Mayor 1", true));
         repoPacientes.crear(new Paciente("PAC-2", "22222222B", "Luis", "Pérez",
                 LocalDate.of(1985, 5, 10), "600000002", "luis@sescam.es", "C/ Sol 2", false));
+
+        repoCitas.guardar(new Cita("CIT-1", "PAC-1", "MED-1", "TAC", LocalDateTime.now(RELOJ)));
+        Cita cancelada = new Cita("CIT-2", "PAC-2", "MED-1", "Eco", LocalDateTime.now(RELOJ).plusDays(1));
+        cancelada.cancelar();
+        repoCitas.guardar(cancelada);
 
         repoTiposPrueba.guardar(new TipoPrueba("TP-1", "TAC", "TAC", "TAC-1", "Sala 1",
                 30, "Ayuno", true, true, "Plomo", PrioridadPrueba.PREFERENTE, true, true));
@@ -138,6 +148,9 @@ class EstadisticasGlobalesServicioTest {
         assertEquals(2, stats.usuariosPorRol().get("MEDICO"));
         assertEquals(2, stats.totalPacientes());
         assertEquals(1, stats.pacientesActivos());
+        assertEquals(2, stats.totalCitas());
+        assertEquals(1, stats.citasPorEstado().get("PROGRAMADA"));
+        assertEquals(1, stats.citasPorEstado().get("CANCELADA"));
         assertEquals(2, stats.totalTiposPrueba());
         assertEquals(1, stats.tiposPruebaActivos());
         assertEquals(2, stats.totalProtocolos());
@@ -158,7 +171,7 @@ class EstadisticasGlobalesServicioTest {
     @Test
     void validaInvariantesDeDominioYListado() {
         assertThrows(IllegalArgumentException.class, () -> new EstadisticasGlobales(
-                AHORA, -1, 0, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Map.of(), Map.of()));
+                AHORA, -1, 0, Map.of(), 0, 0, 0, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Map.of(), Map.of()));
         assertThrows(IllegalArgumentException.class, () -> new ReporteUso(
                 "REP-1", "Titulo", LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 10),
                 null, null, TipoResultadoFiltro.TODOS, AHORA, "admin1",

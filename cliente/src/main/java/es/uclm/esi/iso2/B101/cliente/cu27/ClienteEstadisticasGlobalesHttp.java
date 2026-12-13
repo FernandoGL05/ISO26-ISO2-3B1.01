@@ -133,6 +133,8 @@ public final class ClienteEstadisticasGlobalesHttp implements AutoCloseable {
                 aMapaEnteros(json.get("usuariosPorRol")),
                 entero(json.get("totalPacientes")),
                 entero(json.get("pacientesActivos")),
+                entero(json.get("totalCitas")),
+                aMapaEnteros(json.get("citasPorEstado")),
                 entero(json.get("totalTiposPrueba")),
                 entero(json.get("tiposPruebaActivos")),
                 entero(json.get("totalProtocolos")),

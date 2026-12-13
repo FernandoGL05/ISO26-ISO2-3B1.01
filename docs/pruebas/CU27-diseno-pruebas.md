@@ -3,15 +3,15 @@
 | Campo | Valor |
 | --- | --- |
 | Caso de uso / requisito | CU27 · RF27 (generar estadísticas globales y reportes de uso) |
-| Iteración | IT9 (trabajo adelantado en local, pendiente de apertura oficial de IT9) |
+| Iteración | IT9 (cierre de la iteración) |
 | Módulo y nivel | servidor · unitario y de integración entre servicio y repositorios |
 | Responsable | Javier Herreros Pinilla |
-| Issues | Pendiente de creación al abrir IT9 |
-| Fecha de diseño | 11/12/2026 |
-| Versión base | servidor y cliente 1.6.0 (develop actual, sin modificar `pom.xml`) |
+| Issues | Pendiente de vinculación al abrir las issues de CU27 en IT9 |
+| Fecha de diseño | 13/12/2026 |
+| Versión base | servidor y cliente 1.7.0 (cierre de IT9, D-036; proyecto raíz 1.0.0-SNAPSHOT) |
 | Clase JUnit parametrizada | `servidor/src/test/java/es/uclm/esi/iso2/B101/servidor/servicio/CU27EstadisticasGlobalesParametrizadaTest.java` |
 
-Los resultados esperados se derivan del requisito **RF27**, las reglas de negocio de generación de estadísticas y reportes de uso definidas en `D-039`, y no del comportamiento previo del código.
+Los resultados esperados se derivan del requisito **RF27**, las reglas de negocio de generación de estadísticas y reportes de uso definidas en `D-041`, y no del comportamiento previo del código.
 
 ## a. Valores de prueba
 
@@ -109,9 +109,9 @@ Cobertura de todas las decisiones (`if`, `switch` y validaciones) en `ServicioEs
 
 ## e. Ejecución
 
-- **Fecha:** `11/12/2026`
-- **Rama local:** `feature/CU27-estadisticas-globales` (basada en `origin/develop` `0d3bca6`, sin subir a remoto ni abrir PR)
+- **Fecha:** `13/12/2026`
+- **Rama:** `feature/CU27-estadisticas-globales` (sincronizada con `origin/develop` `926a1ce`)
 - **Comando ejecutado:** `mvn -B clean verify`
-- **Resultado global:** `BUILD SUCCESS` (`0` fallos, `0` errores, `0` omisiones en `1259` pruebas totales)
-- **Módulo `servidor` (`1.6.0`):** `Tests run: 1096, Failures: 0, Errors: 0, Skipped: 0` · JaCoCo: `All coverage checks have been met.` (`85,74 %` de cobertura de líneas, `7823` cubiertas / `1301` no cubiertas)
-- **Módulo `cliente` (`1.6.0`):** `Tests run: 163, Failures: 0, Errors: 0, Skipped: 0` · JaCoCo: `All coverage checks have been met.` (`81,80 %` de cobertura de líneas, `2112` cubiertas / `470` no cubiertas)
+- **Resultado global:** `BUILD SUCCESS` (`0` fallos, `0` errores, `0` omisiones en `1510` pruebas totales)
+- **Módulo `servidor` (`1.7.0`):** `Tests run: 1304, Failures: 0, Errors: 0, Skipped: 0` · JaCoCo: `All coverage checks have been met.` (`86,17 %` de cobertura de líneas, `8327` cubiertas / `1336` no cubiertas)
+- **Módulo `cliente` (`1.7.0`):** `Tests run: 206, Failures: 0, Errors: 0, Skipped: 0` · JaCoCo: `All coverage checks have been met.` (`82,57 %` de cobertura de líneas, `2217` cubiertas / `468` no cubiertas)

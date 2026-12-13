@@ -13,12 +13,16 @@ import es.uclm.esi.iso2.B101.cliente.cu27.ReporteUsoCliente;
 import es.uclm.esi.iso2.B101.cliente.cu27.SolicitudReporteUsoCliente;
 import es.uclm.esi.iso2.B101.servidor.api.AplicacionServidor;
 import es.uclm.esi.iso2.B101.servidor.api.ServidorHTTP;
+import es.uclm.esi.iso2.B101.servidor.dominio.Cita;
+import es.uclm.esi.iso2.B101.servidor.persistencia.RepositorioCitasMemoria;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -39,7 +43,9 @@ class Cu27EstadisticasGlobalesIntegracionTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        servidor = AplicacionServidor.crearServidor(0);
+        RepositorioCitasMemoria repoCitas = new RepositorioCitasMemoria();
+        repoCitas.guardar(new Cita("CIT-100", "paciente-1", "medico-1", "TAC", LocalDateTime.now()));
+        servidor = AplicacionServidor.crearServidor(0, Clock.systemDefaultZone(), repoCitas);
         servidor.iniciar();
         base = URI.create("http://127.0.0.1:" + servidor.getPuerto());
         http = HttpClient.newHttpClient();
@@ -74,6 +80,8 @@ class Cu27EstadisticasGlobalesIntegracionTest {
                     clienteStats.obtenerEstadisticasGlobales(tokenAdmin);
             assertEquals(4, globales.totalUsuarios());
             assertEquals(4, globales.usuariosActivos());
+            assertEquals(1, globales.totalCitas());
+            assertEquals(1, globales.citasPorEstado().get("PROGRAMADA"));
             assertEquals(1, globales.totalTiposPrueba());
             assertEquals(1, globales.tiposPruebaActivos());
             assertEquals(1, globales.totalIntegraciones());

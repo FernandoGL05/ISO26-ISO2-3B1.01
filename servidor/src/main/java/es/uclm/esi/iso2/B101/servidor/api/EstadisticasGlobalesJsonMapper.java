@@ -45,6 +45,8 @@ final class EstadisticasGlobalesJsonMapper {
                 + ",\"usuariosPorRol\":" + mapaEnteros(e.usuariosPorRol())
                 + ",\"totalPacientes\":" + e.totalPacientes()
                 + ",\"pacientesActivos\":" + e.pacientesActivos()
+                + ",\"totalCitas\":" + e.totalCitas()
+                + ",\"citasPorEstado\":" + mapaEnteros(e.citasPorEstado())
                 + ",\"totalTiposPrueba\":" + e.totalTiposPrueba()
                 + ",\"tiposPruebaActivos\":" + e.tiposPruebaActivos()
                 + ",\"totalProtocolos\":" + e.totalProtocolos()

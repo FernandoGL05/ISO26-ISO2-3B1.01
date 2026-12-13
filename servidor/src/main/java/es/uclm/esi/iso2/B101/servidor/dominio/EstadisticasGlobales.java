@@ -16,6 +16,8 @@ public record EstadisticasGlobales(
         Map<String, Integer> usuariosPorRol,
         int totalPacientes,
         int pacientesActivos,
+        int totalCitas,
+        Map<String, Integer> citasPorEstado,
         int totalTiposPrueba,
         int tiposPruebaActivos,
         int totalProtocolos,
@@ -37,6 +39,7 @@ public record EstadisticasGlobales(
         validarNoNegativo(usuariosActivos, "usuariosActivos");
         validarNoNegativo(totalPacientes, "totalPacientes");
         validarNoNegativo(pacientesActivos, "pacientesActivos");
+        validarNoNegativo(totalCitas, "totalCitas");
         validarNoNegativo(totalTiposPrueba, "totalTiposPrueba");
         validarNoNegativo(tiposPruebaActivos, "tiposPruebaActivos");
         validarNoNegativo(totalProtocolos, "totalProtocolos");
@@ -50,6 +53,7 @@ public record EstadisticasGlobales(
         validarNoNegativo(eventosExitosos, "eventosExitosos");
         validarNoNegativo(eventosDenegados, "eventosDenegados");
         usuariosPorRol = copiarMapa(usuariosPorRol, "usuariosPorRol");
+        citasPorEstado = copiarMapa(citasPorEstado, "citasPorEstado");
         eventosPorOperacion = copiarMapa(eventosPorOperacion, "eventosPorOperacion");
         eventosPorTipoRecurso = copiarMapa(eventosPorTipoRecurso, "eventosPorTipoRecurso");
     }

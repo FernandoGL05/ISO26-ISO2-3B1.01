@@ -14,6 +14,15 @@ public interface RepositorioCitas {
 
     List<Cita> buscarPorMedicoId(String medicoId);
 
+    /**
+     * Devuelve todas las citas guardadas, en cualquier estado (CU19: informes operativos).
+     * Las implementaciones que no lo admitan lanzan {@link UnsupportedOperationException}.
+     */
+    default List<Cita> listarTodas() {
+        throw new UnsupportedOperationException(
+                "Este repositorio no permite listar todas las citas");
+    }
+
     default void reservar(Cita cita) {
         throw new UnsupportedOperationException(
                 "Este repositorio no implementa la reserva de citas");
