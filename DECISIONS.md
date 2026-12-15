@@ -240,6 +240,18 @@ La utilización de IA no sustituye la aprobación de las decisiones por parte de
 ### Uso de IA
 Se utilizó Claude para analizar las indicaciones de la profesora y el estado del repositorio y para proponer la replanificación y la política de versiones. El equipo revisó y aprobó el contenido; la decisión no sustituye la aprobación del equipo.
 
+### Aclaración retrospectiva sobre las releases por fases (15/12/2026)
+
+La publicación de las releases no coincidió exactamente con la finalización de las fases previstas inicialmente en el PUD:
+
+- v0.1.0 (04/12/2026): línea base de las funcionalidades integradas hasta esa fecha. Se publicó antes del cierre completo de Elaboración.
+- v0.2.0 (11/12/2026): segundo incremento, publicado tras el cierre de IT6, antes de completar la fase de Construcción.
+- v1.0.0 (13/12/2026): release final publicada durante la fase de Transición, tras completar IT9 y las actividades de regularización.
+
+Esta desviación se produjo como consecuencia del desarrollo de casos de uso fuera del orden inicialmente planificado y de la posterior replanificación del proyecto.
+
+Se conservan las fechas, versiones y etiquetas reales para garantizar la trazabilidad, sin modificar retrospectivamente el historial del repositorio.
+
 ## D-028 · Definición del plan y estrategia de pruebas
 
 - **Fecha:** 04/12/2026.
