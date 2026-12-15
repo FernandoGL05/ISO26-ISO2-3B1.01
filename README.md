@@ -2,7 +2,7 @@
 
 ## Estado y alcance
 
-Proyecto académico en Java 21 y Maven multimódulo, con los casos de uso CU01–CU12 integrados en esta rama. El servidor expone una API HTTP/JSON; la aplicación de consola cliente implementa únicamente CU01 (inicio, consulta y cierre de sesión). Los demás casos de uso se pueden probar mediante sus endpoints HTTP.
+Proyecto académico en Java 21 y Maven multimódulo. La versión final es la **1.0.0** (release `v1.0.0`), con los módulos cliente y servidor en la versión `1.7.0` y los 27 casos de uso (CU01–CU27) integrados. El servidor expone una API HTTP/JSON. La aplicación de consola cliente implementa CU01 (inicio, consulta y cierre de sesión) y la gestión de roles de CU24. El resto de casos de uso tienen su cliente HTTP en el módulo `cliente` (paquetes `cliente.cuXX`) y se pueden probar mediante sus endpoints HTTP.
 
 Esta versión usa repositorios en memoria, HTTP sin TLS, cuentas ficticias y un proveedor SSO simulado solo para demostración. No es un sistema clínico ni debe exponerse fuera de la máquina local.
 
@@ -52,8 +52,18 @@ Los endpoints protegidos requieren `Authorization: Bearer <token>`. Los endpoint
 | CU11 | Consultar huecos disponibles para un tipo de prueba en un intervalo de un único día. | `GET /api/agendas/disponibilidad?tipoPrueba=…&desde=…&hasta=…&duracionMinutos=…` | Médico autenticado. |
 | CU12 | Crear informes; el paciente consulta los suyos y el médico los que ha creado; adjuntar o descargar una imagen opcional. | `POST /api/informes-prueba`, `GET /api/informes-prueba`, `GET /api/informes-prueba/medico`, `GET /api/informes-prueba/{id}`, `POST /api/informes-prueba/{id}/imagen`, `GET /api/informes-prueba/{id}/imagen` | Médico asignado a la cita para crear o adjuntar; paciente propietario o médico autor para consultar/descargar. |
 | CU13 | Registrar una prueba como realizada o registrar una incidencia de realización. | `POST /api/realizaciones-prueba` | Médico asignado a la cita. |
+| CU14 | Consultar las estadísticas de las solicitudes propias: tiempos de espera, uso de recursos y adherencia al seguimiento (D-039). | `GET /api/estadisticas-solicitudes` | Médico. |
 | CU15 | Dar de alta, consultar, modificar y dar de baja pacientes. La baja es lógica para conservar el historial. | `GET, POST /api/pacientes`, `GET, PUT, DELETE /api/pacientes/{id}` | Admisión. |
+| CU16 | Asignar, reprogramar y cancelar citas, sin solapar bloqueos de agenda y dentro de un horario operativo (D-034). Detalle en la sección «CDU16». | `POST /api/gestion-citas`, `PUT /api/gestion-citas/{id}/reprogramacion`, `POST /api/gestion-citas/{id}/cancelacion` | Admisión. |
+| CU17 | Gestionar las agendas diarias de los médicos: consultar la agenda y registrar o anular bloqueos (D-033). | `/api/agendas/diarias`, `/api/agendas/diarias/bloqueos` y `/api/agendas/diarias/bloqueos/{id}/anulacion` | Admisión. |
+| CU18 | Gestionar la lista de espera según la prioridad y asignar huecos de agenda (D-013). | `/api/lista-espera` y sus subrutas, incluida `/api/lista-espera/asignaciones` | Admisión. |
 | CU19 | Generar el informe operativo de un periodo (máximo 92 días): ocupación de agendas, tiempos de espera de la lista de espera y cancelaciones (D-040). | `GET /api/informes-operativos?desde=AAAA-MM-DD&hasta=AAAA-MM-DD` | Admisión. |
+| CU20 | Configurar el catálogo de tipos de prueba: alta, consulta, modificación y cambio de estado (D-029). | `GET, POST /api/tipos-prueba`, `GET, PUT /api/tipos-prueba/{id}`, `/api/tipos-prueba/{id}/estado` | Administrador. |
+| CU21 | Configurar los protocolos clínicos y técnicos: alta, consulta, modificación y cambio de estado (D-037). | `GET, POST /api/protocolos`, `GET, PUT /api/protocolos/{id}`, `/api/protocolos/{id}/estado` | Administrador. |
+| CU22 | Configurar los horarios operativos: alta, consulta, modificación, cambio de estado y eliminación (D-031). | `GET, POST /api/horarios`, `GET, PUT, DELETE /api/horarios/{id}`, `/api/horarios/{id}/estado` | Administrador. |
+| CU23 | Consultar y modificar las políticas de citación y el orden de prioridades (D-032). | `GET, PUT /api/politicas-citacion` | Administrador. |
+| CU24 | Gestionar roles y permisos y asignar un rol a un usuario (D-024). | `/api/roles` y `/api/usuarios/{id}/…` | Permisos `GESTIONAR_ROLES` y `ASIGNAR_ROL_A_USUARIO`. |
+| CU25 | Consultar el registro de auditoría de actividades y accesos a datos clínicos (D-025). | `GET /api/auditoria` | Permiso `CONSULTAR_AUDITORIA`. |
 | CU26 | Configurar las integraciones con los sistemas externos (SSO, HCE, gestión de pacientes y RIS/PACS): crear, modificar, activar y desactivar. Solo la configuración, sin intercambio de datos (D-038). | `GET, POST /api/integraciones`, `GET, PUT /api/integraciones/{id}`, `POST /api/integraciones/{id}/activacion`, `POST /api/integraciones/{id}/desactivacion` | Administrador. |
 | CU27 | Generar estadísticas globales en tiempo real sobre todos los módulos del sistema y reportes de uso filtrados sobre auditoría (D-041). | `GET /api/estadisticas/globales`, `POST /api/estadisticas/reportes`, `GET /api/estadisticas/reportes`, `GET /api/estadisticas/reportes/{id}` | Administrador. |
 
@@ -310,7 +320,17 @@ Las citas se conservan en memoria durante la vida del servidor y se pierden al r
 
 ## Pruebas y estado verificado
 
-El estado documentado de la rama es de **298 pruebas superadas**: 249 del servidor y 49 del cliente. `mvn clean verify` y las comprobaciones configuradas de JaCoCo finalizaron correctamente. No se publica aquí un porcentaje de cobertura. Existen pruebas de integración HTTP para CU01, las autorizaciones de los casos de uso, la carga de fixtures de demostración y los flujos CU12 → CU04/CU05/CU11. El cliente de consola y la API se han arrancado manualmente; también se comprobaron login, consulta de sesión, logout y SSO simulado.
+Estado verificado de la release `v1.0.0` (13/12/2026), con `mvn -B clean verify` y BUILD SUCCESS:
+
+| Módulo | Pruebas | Fallos | Errores | Cobertura de líneas (JaCoCo) |
+|---|---:|---:|---:|---:|
+| Servidor | 1398 | 0 | 0 | 86,28 % |
+| Cliente | 206 | 0 | 0 | 82,57 % |
+| **Total** | **1604** | **0** | **0** | Umbral mínimo del 75 % superado en los dos módulos |
+
+Cada caso de uso tiene su diseño formal de pruebas en `docs/pruebas/` y pruebas parametrizadas de JUnit 6. Los resultados detallados y su evolución están en la página «Informes de pruebas» de la wiki. JaCoCo se ejecuta con `haltOnFailure=true`, así que el build falla si un módulo baja del 75 % (D-030).
+
+Para el requisito de calidad RNF-CAL-02 (tolerancia a fallos), `RnfCal02FalloYRecuperacionTest` comprueba en CU03 y CU04 la conexión rechazada y las respuestas HTTP 500 y 503: el cliente no presenta la consulta como exitosa y, al restablecerse el servicio, una nueva consulta funciona.
 
 ## Limitaciones actuales
 
@@ -318,9 +338,9 @@ El estado documentado de la rama es de **298 pruebas superadas**: 249 del servid
 - El SSO es un proveedor simulado disponible exclusivamente con `--demo`; no hay SSO externo.
 - Las cuentas, asociaciones y datos de demostración son ficticios.
 - El servidor es HTTP, está limitado a la interfaz local y tiene finalidad académica; no ofrece TLS ni está preparado para uso clínico o producción.
-- La interfaz de consola cliente cubre CU01; CU02–CU12 se acceden mediante HTTP.
+- La interfaz de consola cliente cubre CU01 y la gestión de roles de CU24; el resto de casos de uso se usan mediante sus clientes HTTP del módulo `cliente` o directamente por HTTP.
 - CU09 genera necesidades de citas, pero no crea automáticamente citas ni registros de CU07.
 - No se generan automáticamente todas las notificaciones que podrían derivarse de las operaciones.
-- Las agendas no tienen horarios laborales configurados.
+- Los horarios operativos se configuran con CU22, y la gestión de citas (CU16) los respeta.
 - CU12 no contrasta temporalmente la fecha de la cita con el momento del registro; validar este comportamiento frente a los requisitos sigue pendiente.
 - Las pruebas existentes cubren integraciones y escenarios principales, no todas las operaciones, combinaciones de permisos ni casos límite posibles.
